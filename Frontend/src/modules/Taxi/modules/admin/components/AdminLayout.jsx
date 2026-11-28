@@ -712,13 +712,6 @@ const AdminLayout = () => {
       {
         title: 'Home',
         items: [
-          {
-            icon: UserCog,
-            label: 'Admin Management',
-            subItems: [
-              { label: 'Admins', path: '/admin/master/admins', permission: 'subadmins.manage' },
-            ],
-          },
           { icon: Home, label: 'Dashboard', path: '/taxi/admin/dashboard', permission: 'dashboard.view' },
           { icon: IndianRupee, label: 'Admin Earnings', path: '/taxi/admin/earnings', permission: 'earnings.view' },
           { icon: Globe, label: 'Website', path: '/taxi/admin/website', permission: 'settings.view' },

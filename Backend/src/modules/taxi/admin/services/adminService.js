@@ -4788,238 +4788,246 @@ export const deleteSurgeSlot = async (id, currentAdmin = null) => {
   };
 
 export const getDashboardData = async () => {
-  const [totalUsers, totalDrivers, approvedDrivers, rides, supportTicketStats] = await Promise.all([
-    User.countDocuments(),
-    Driver.countDocuments(),
-    Driver.countDocuments({ approve: true }),
-    Ride.find()
-      .select('status liveStatus fare paymentMethod commissionAmount driverEarnings driverId cancelled_by createdAt updatedAt completedAt')
-      .sort({ createdAt: -1 })
-      .lean(),
-    SupportTicket.aggregate([
-      {
-        $group: {
-          _id: '$status',
-          count: { $sum: 1 },
-        },
-      },
-    ]),
-  ]);
-
   const now = new Date();
   const startOfToday = new Date(now);
   startOfToday.setHours(0, 0, 0, 0);
-  const endOfToday = new Date(now);
-  endOfToday.setHours(23, 59, 59, 999);
+  const monthStart = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
-  const getRideEventDate = (ride) => {
-    const status = String(ride?.status || '').toLowerCase();
-    if (status === RIDE_STATUS.COMPLETED) {
-      return ride?.completedAt || ride?.updatedAt || ride?.createdAt || null;
-    }
-    if (status === RIDE_STATUS.CANCELLED) {
-      return ride?.updatedAt || ride?.createdAt || null;
-    }
-    return ride?.createdAt || ride?.updatedAt || null;
-  };
-
-  const isWithinRange = (date, rangeStart, rangeEnd) => {
-    const value = date ? new Date(date) : null;
-    if (!value || Number.isNaN(value.getTime())) return false;
-    return value >= rangeStart && value <= rangeEnd;
-  };
-
-  const isCompletedRide = (ride) => String(ride?.status || '').toLowerCase() === RIDE_STATUS.COMPLETED;
-  const isCancelledRide = (ride) => String(ride?.status || '').toLowerCase() === RIDE_STATUS.CANCELLED;
-  const isScheduledRide = (ride) => !isCompletedRide(ride) && !isCancelledRide(ride);
-
-  const completedRides = rides.filter(isCompletedRide);
-  const cancelledRides = rides.filter(isCancelledRide);
-  const scheduledRides = rides.filter(isScheduledRide);
-
-  const todayCompletedRides = completedRides.filter((ride) => isWithinRange(getRideEventDate(ride), startOfToday, endOfToday));
-  const todayCancelledRides = cancelledRides.filter((ride) => isWithinRange(getRideEventDate(ride), startOfToday, endOfToday));
-  const todayScheduledRides = scheduledRides.filter((ride) => isWithinRange(getRideEventDate(ride), startOfToday, endOfToday));
-
-  const sumFare = (items) =>
-    items.reduce((total, ride) => total + Number(ride?.fare || 0), 0);
-  const sumCommission = (items) =>
-    items.reduce((total, ride) => {
-      const fare = Number(ride?.fare || 0);
-      const explicitCommission = Number(ride?.commissionAmount);
-      const fallbackCommission = Math.max(fare - Number(ride?.driverEarnings || 0), 0);
-      return total + (Number.isFinite(explicitCommission) ? explicitCommission : fallbackCommission);
-    }, 0);
-  const sumDriverEarnings = (items) =>
-    items.reduce((total, ride) => {
-      const fare = Number(ride?.fare || 0);
-      const commission = Number(ride?.commissionAmount || 0);
-      const earning = Number.isFinite(Number(ride?.driverEarnings))
-        ? Number(ride?.driverEarnings)
-        : Math.max(fare - commission, 0);
-      return total + earning;
-    }, 0);
-
-  const totalOverallFare = sumFare(completedRides);
-  const totalTodayFare = sumFare(todayCompletedRides);
-  const totalOverallCommission = sumCommission(completedRides);
-  const totalTodayCommission = sumCommission(todayCompletedRides);
-  const totalOverallDriverEarnings = sumDriverEarnings(completedRides);
-  const totalTodayDriverEarnings = sumDriverEarnings(todayCompletedRides);
-
-  const overallByCash = sumFare(completedRides.filter((ride) => String(ride?.paymentMethod || 'cash').toLowerCase() === 'cash'));
-  const overallByCard = sumFare(completedRides.filter((ride) => String(ride?.paymentMethod || '').toLowerCase() === 'online'));
-  const overallByWallet = sumFare(completedRides.filter((ride) => String(ride?.paymentMethod || '').toLowerCase() === 'wallet'));
-  const todayByCash = sumFare(todayCompletedRides.filter((ride) => String(ride?.paymentMethod || 'cash').toLowerCase() === 'cash'));
-  const todayByCard = sumFare(todayCompletedRides.filter((ride) => String(ride?.paymentMethod || '').toLowerCase() === 'online'));
-  const todayByWallet = sumFare(todayCompletedRides.filter((ride) => String(ride?.paymentMethod || '').toLowerCase() === 'wallet'));
-
-  const buildRecentMonthKeys = (monthCount = 4) => {
-    const months = [];
-    for (let index = monthCount - 1; index >= 0; index -= 1) {
-      const date = new Date(now.getFullYear(), now.getMonth() - index, 1);
-      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-      months.push({
-        key,
-        label: date.toLocaleString('en-IN', { month: 'short' }),
-      });
-    }
-    return months;
-  };
-
-  const recentMonths = buildRecentMonthKeys(4);
-  const recentMonthMap = new Map(
-    recentMonths.map((month) => [
-      month.key,
-      {
-        ...month,
-        amount: 0,
-        total: 0,
-        byUser: 0,
-        byDriver: 0,
-        noDriver: 0,
+  // One pass over the rides in the database -- the old version loaded every ride
+  // into memory on each 20-second dashboard refresh.
+  const isDone = { $eq: ['$status', RIDE_STATUS.COMPLETED] };
+  const isCancelled = { $eq: ['$status', RIDE_STATUS.CANCELLED] };
+  const rideStages = [
+    {
+      $addFields: {
+        bucket: { $cond: [isDone, 'completed', { $cond: [isCancelled, 'cancelled', 'active'] }] },
+        svc: { $cond: [{ $eq: ['$serviceType', 'parcel'] }, 'parcel', 'ride'] },
+        evt: {
+          $cond: [
+            isDone,
+            { $ifNull: ['$completedAt', { $ifNull: ['$updatedAt', '$createdAt'] }] },
+            { $cond: [isCancelled, { $ifNull: ['$updatedAt', '$createdAt'] }, { $ifNull: ['$createdAt', '$updatedAt'] }] },
+          ],
+        },
+        pay: { $toLower: { $ifNull: ['$paymentMethod', 'cash'] } },
+        fareN: { $convert: { input: '$fare', to: 'double', onError: 0, onNull: 0 } },
       },
-    ]),
-  );
-
-  completedRides.forEach((ride) => {
-    const eventDate = getRideEventDate(ride);
-    if (!eventDate) return;
-    const date = new Date(eventDate);
-    if (Number.isNaN(date.getTime())) return;
-    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-    const month = recentMonthMap.get(key);
-    if (!month) return;
-    month.amount += Number(ride?.fare || 0);
-  });
-
-  // cancelled_by is the actual record of who cancelled (set by the cancel
-  // endpoint); driverId presence says nothing about who cancelled, it only
-  // says whether a driver had been assigned yet.
-  const cancelledByRole = (ride) => String(ride?.cancelled_by || '').toLowerCase();
-
-  cancelledRides.forEach((ride) => {
-    const eventDate = getRideEventDate(ride);
-    if (!eventDate) return;
-    const date = new Date(eventDate);
-    if (Number.isNaN(date.getTime())) return;
-    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-    const month = recentMonthMap.get(key);
-    if (!month) return;
-    month.total += 1;
-    const by = cancelledByRole(ride);
-    if (by === 'driver') {
-      month.byDriver += 1;
-    } else if (by === 'user') {
-      month.byUser += 1;
-    } else if (!ride?.driverId) {
-      month.noDriver += 1;
-    }
-  });
-
-  const overallChart = recentMonths.map((month) => {
-    const entry = recentMonthMap.get(month.key);
-    return {
-      label: month.label,
-      amount: Number((entry?.amount || 0).toFixed(2)),
-    };
-  });
-
-  const cancelChartSeries = recentMonths.map((month) => {
-    const entry = recentMonthMap.get(month.key);
-    return {
-      label: month.label,
-      total: entry?.total || 0,
-      byUser: entry?.byUser || 0,
-      byDriver: entry?.byDriver || 0,
-      noDriver: entry?.noDriver || 0,
-    };
-  });
-
-  const supportTicketCounts = supportTicketStats.reduce(
-    (acc, item) => {
-      const key = String(item?._id || '').toLowerCase();
-      acc[key] = Number(item?.count || 0);
-      return acc;
     },
+    {
+      $addFields: {
+        today: { $gte: ['$evt', startOfToday] },
+        commission: {
+          $cond: [
+            { $isNumber: '$commissionAmount' },
+            '$commissionAmount',
+            { $max: [{ $subtract: ['$fareN', { $ifNull: ['$driverEarnings', 0] }] }, 0] },
+          ],
+        },
+        driverPay: {
+          $cond: [
+            { $isNumber: '$driverEarnings' },
+            '$driverEarnings',
+            { $max: [{ $subtract: ['$fareN', { $ifNull: ['$commissionAmount', 0] }] }, 0] },
+          ],
+        },
+        month: { $dateToString: { format: '%Y-%m', date: '$evt' } },
+        cancelledBy: { $toLower: { $ifNull: ['$cancelled_by', ''] } },
+        hasDriver: { $cond: [{ $ifNull: ['$driverId', false] }, true, false] },
+      },
+    },
+    {
+      $facet: {
+        groups: [
+          {
+            $group: {
+              _id: { bucket: '$bucket', svc: '$svc', today: '$today' },
+              n: { $sum: 1 },
+              fare: { $sum: '$fareN' },
+              commission: { $sum: '$commission' },
+              driverPay: { $sum: '$driverPay' },
+              cash: { $sum: { $cond: [{ $eq: ['$pay', 'cash'] }, '$fareN', 0] } },
+              online: { $sum: { $cond: [{ $eq: ['$pay', 'online'] }, '$fareN', 0] } },
+              wallet: { $sum: { $cond: [{ $eq: ['$pay', 'wallet'] }, '$fareN', 0] } },
+            },
+          },
+        ],
+        months: [
+          { $match: { evt: { $gte: monthStart }, bucket: { $ne: 'active' } } },
+          {
+            $group: {
+              _id: { month: '$month', bucket: '$bucket' },
+              n: { $sum: 1 },
+              fare: { $sum: '$fareN' },
+            },
+          },
+        ],
+        cancel: [
+          { $match: { bucket: 'cancelled' } },
+          {
+            $group: {
+              _id: { by: '$cancelledBy', hasDriver: '$hasDriver' },
+              n: { $sum: 1 },
+            },
+          },
+        ],
+        live: [
+          { $match: { bucket: 'active' } },
+          { $group: { _id: '$status', n: { $sum: 1 } } },
+        ],
+      },
+    },
+  ];
+
+  const [
+    totalUsers, newUsersToday, totalDrivers, approvedDrivers, pendingDrivers, onlineDrivers,
+    rideAgg, supportTicketStats, pendingWithdrawals, negativeWallets, recent,
+  ] = await Promise.all([
+    User.countDocuments({ deletedAt: null }),
+    User.countDocuments({ deletedAt: null, createdAt: { $gte: startOfToday } }),
+    Driver.countDocuments({ deletedAt: null }),
+    Driver.countDocuments({ deletedAt: null, approve: true }),
+    Driver.countDocuments({ deletedAt: null, approve: false }),
+    Driver.countDocuments({ deletedAt: null, isOnline: true }),
+    Ride.aggregate(rideStages),
+    SupportTicket.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+    WithdrawalRequest.aggregate([
+      { $match: { status: 'pending' } },
+      { $group: { _id: null, n: { $sum: 1 }, amount: { $sum: '$amount' } } },
+    ]),
+    Driver.aggregate([
+      { $match: { deletedAt: null, 'wallet.balance': { $lt: 0 } } },
+      { $group: { _id: null, n: { $sum: 1 }, amount: { $sum: '$wallet.balance' } } },
+    ]),
+    Ride.find()
+      .sort({ createdAt: -1 })
+      .limit(8)
+      .select('status serviceType fare paymentMethod createdAt pickupAddress dropAddress')
+      .lean(),
+  ]);
+
+  const facet = rideAgg[0] || { groups: [], months: [], cancel: [], live: [] };
+  const money = (n) => Number(Number(n || 0).toFixed(2));
+  const empty = () => ({ n: 0, fare: 0, commission: 0, driverPay: 0, cash: 0, online: 0, wallet: 0 });
+  const add = (acc, g) => {
+    acc.n += g.n; acc.fare += g.fare; acc.commission += g.commission; acc.driverPay += g.driverPay;
+    acc.cash += g.cash; acc.online += g.online; acc.wallet += g.wallet;
+    return acc;
+  };
+  const pick = (pred) => facet.groups.filter((g) => pred(g._id)).reduce(add, empty());
+
+  const earnings = (acc) => ({
+    total: money(acc.fare),
+    by_cash: money(acc.cash),
+    by_wallet: money(acc.wallet),
+    by_card: money(acc.online),
+    admin_commission: money(acc.commission),
+    driver_earnings: money(acc.driverPay),
+  });
+
+  const doneAll = pick((k) => k.bucket === 'completed');
+  const doneToday = pick((k) => k.bucket === 'completed' && k.today);
+  const cancelAll = pick((k) => k.bucket === 'cancelled');
+  const cancelToday = pick((k) => k.bucket === 'cancelled' && k.today);
+  const activeAll = pick((k) => k.bucket === 'active');
+  const activeToday = pick((k) => k.bucket === 'active' && k.today);
+  const tripBlock = (done, cancelled, active) => ({
+    total: done.n + cancelled.n + active.n,
+    completed: done.n,
+    cancelled: cancelled.n,
+    scheduled: active.n,
+  });
+
+  const monthKeys = [];
+  for (let i = 5; i >= 0; i -= 1) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    monthKeys.push({ key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, label: d.toLocaleString('en-IN', { month: 'short' }) });
+  }
+  const monthVal = (key, bucket, field) => facet.months.find((m) => m._id.month === key && m._id.bucket === bucket)?.[field] || 0;
+
+  const cancelCount = (pred) => facet.cancel.filter((c) => pred(c._id)).reduce((s, c) => s + c.n, 0);
+  const liveCount = (status) => facet.live.find((l) => l._id === status)?.n || 0;
+
+  const ticketCounts = supportTicketStats.reduce(
+    (acc, item) => { acc[String(item?._id || '').toLowerCase()] = Number(item?.count || 0); return acc; },
     { pending: 0, assigned: 0, closed: 0 },
   );
 
-  return {
-      totalUsers,
-      totalDrivers: {
-        total: totalDrivers,
-        approved: approvedDrivers,
-        declined: totalDrivers - approvedDrivers
-      },
-      total_earnings: Number(totalOverallFare.toFixed(2)),
-      notifiedSos: {
-        total: supportTicketCounts.pending + supportTicketCounts.assigned,
-        pending: supportTicketCounts.pending,
-        assigned: supportTicketCounts.assigned,
-        closed: supportTicketCounts.closed,
-      },
-      todayTrips: {
-        total: todayCompletedRides.length + todayCancelledRides.length + todayScheduledRides.length,
-        completed: todayCompletedRides.length,
-        cancelled: todayCancelledRides.length,
-        scheduled: todayScheduledRides.length,
-      },
-      overallTrips: {
-        total: rides.length,
-        completed: completedRides.length,
-        cancelled: cancelledRides.length,
-        scheduled: scheduledRides.length,
-      },
-      todayEarnings: {
-        total: Number(totalTodayFare.toFixed(2)),
-        by_cash: Number(todayByCash.toFixed(2)),
-        by_wallet: Number(todayByWallet.toFixed(2)),
-        by_card: Number(todayByCard.toFixed(2)),
-        admin_commission: Number(totalTodayCommission.toFixed(2)),
-        driver_earnings: Number(totalTodayDriverEarnings.toFixed(2)),
-      },
-      overallEarnings: {
-        total: Number(totalOverallFare.toFixed(2)),
-        by_cash: Number(overallByCash.toFixed(2)),
-        by_wallet: Number(overallByWallet.toFixed(2)),
-        by_card: Number(overallByCard.toFixed(2)),
-        admin_commission: Number(totalOverallCommission.toFixed(2)),
-        driver_earnings: Number(totalOverallDriverEarnings.toFixed(2)),
-        chart: overallChart,
-      },
-      cancelChart: {
-        total: cancelledRides.length,
-        byUser: cancelledRides.filter((ride) => cancelledByRole(ride) === 'user').length,
-        byDriver: cancelledRides.filter((ride) => cancelledByRole(ride) === 'driver').length,
-        noDriver: cancelledRides.filter((ride) => !cancelledByRole(ride) && !ride?.driverId).length,
-        chart: cancelChartSeries,
-      },
-      performance_index: rides.length
-        ? Number((((completedRides.length || 0) / rides.length) * 100).toFixed(1))
-        : 0,
+  const split = (svc) => {
+    const today = pick((k) => k.bucket === 'completed' && k.svc === svc && k.today);
+    const all = pick((k) => k.bucket === 'completed' && k.svc === svc);
+    return {
+      todayTrips: today.n,
+      todayRevenue: money(today.fare),
+      totalTrips: all.n,
+      totalRevenue: money(all.fare),
+      cancelled: pick((k) => k.bucket === 'cancelled' && k.svc === svc).n,
     };
   };
+
+  return {
+    totalUsers,
+    newUsersToday,
+    totalDrivers: {
+      total: totalDrivers,
+      approved: approvedDrivers,
+      pending: pendingDrivers,
+      declined: pendingDrivers, // kept for older callers
+      online: onlineDrivers,
+    },
+    total_earnings: money(doneAll.fare),
+    notifiedSos: {
+      total: ticketCounts.pending + ticketCounts.assigned,
+      pending: ticketCounts.pending,
+      assigned: ticketCounts.assigned,
+      closed: ticketCounts.closed,
+    },
+    live: {
+      searching: liveCount(RIDE_STATUS.SEARCHING),
+      accepted: liveCount(RIDE_STATUS.ACCEPTED),
+      ongoing: liveCount(RIDE_STATUS.ONGOING),
+    },
+    todayTrips: tripBlock(doneToday, cancelToday, activeToday),
+    overallTrips: tripBlock(doneAll, cancelAll, activeAll),
+    todayEarnings: earnings(doneToday),
+    overallEarnings: {
+      ...earnings(doneAll),
+      chart: monthKeys.map((m) => ({ label: m.label, amount: money(monthVal(m.key, 'completed', 'fare')) })),
+    },
+    services: { ride: split('ride'), parcel: split('parcel') },
+    payouts: {
+      pendingWithdrawals: pendingWithdrawals[0]?.n || 0,
+      pendingWithdrawalAmount: money(pendingWithdrawals[0]?.amount),
+      negativeWalletDrivers: negativeWallets[0]?.n || 0,
+      negativeWalletAmount: money(negativeWallets[0]?.amount),
+    },
+    cancelChart: {
+      total: cancelAll.n,
+      byUser: cancelCount((k) => k.by === 'user'),
+      byDriver: cancelCount((k) => k.by === 'driver'),
+      noDriver: cancelCount((k) => !k.by && !k.hasDriver),
+      chart: monthKeys.map((m) => ({
+        label: m.label,
+        total: monthVal(m.key, 'cancelled', 'n'),
+        byUser: 0,
+        byDriver: 0,
+        noDriver: 0,
+      })),
+    },
+    recentTrips: recent.map((r) => ({
+      id: String(r._id),
+      status: r.status,
+      serviceType: r.serviceType === 'parcel' ? 'parcel' : 'ride',
+      fare: Number(r.fare || 0),
+      paymentMethod: r.paymentMethod || 'cash',
+      createdAt: r.createdAt,
+      pickup: r.pickupAddress || '',
+      drop: r.dropAddress || '',
+    })),
+    performance_index: doneAll.n + cancelAll.n + activeAll.n
+      ? Number(((doneAll.n / (doneAll.n + cancelAll.n + activeAll.n)) * 100).toFixed(1))
+      : 0,
+  };
+};
 
   export const getOverallEarnings = async () => (await getDashboardData()).overallEarnings;
   export const getTodayEarnings = async () => (await getDashboardData()).todayEarnings;

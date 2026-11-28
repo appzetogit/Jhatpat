@@ -1,550 +1,555 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowDownRight,
-  ArrowUpRight,
-  Bell,
-  Car,
+  ArrowRight,
+  Banknote,
+  Bike,
   CircleAlert,
   Clock,
-  CreditCard,
-  History,
+  Headset,
   IndianRupee,
-  Search,
-  ShieldCheck,
+  Package,
+  RefreshCw,
   UserCheck,
-  UserPlus,
   Users,
   Wallet,
+  Activity,
 } from 'lucide-react';
 import { adminService } from '../../services/adminService';
 import { BACKEND_LABEL } from '../../../../shared/api/runtimeConfig';
 
-const currency = (value) => Number(value || 0).toFixed(2);
-const DASHBOARD_REFRESH_INTERVAL_MS = 20000;
+const REFRESH_MS = 20000;
+const inr = (value) => `₹${Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+const num = (value) => Number(value || 0).toLocaleString('en-IN');
 
-const TopStatCard = ({ label, value, trend, icon: Icon, accentClass, iconClass, isLoading, onClick, clickable = false }) => (
+const TONES = {
+  neutral: 'bg-neutral-100 text-neutral-700',
+  green: 'bg-emerald-50 text-emerald-600',
+  amber: 'bg-amber-50 text-amber-600',
+  blue: 'bg-sky-50 text-sky-600',
+  rose: 'bg-rose-50 text-rose-600',
+};
+
+const Card = ({ className = '', children }) => (
+  <div className={`rounded-2xl border border-neutral-200 bg-white ${className}`}>{children}</div>
+);
+
+const CardTitle = ({ title, hint, action }) => (
+  <div className="mb-4 flex items-start justify-between gap-3">
+    <div>
+      <h3 className="text-[15px] font-semibold text-neutral-900">{title}</h3>
+      {hint ? <p className="mt-0.5 text-xs text-neutral-500">{hint}</p> : null}
+    </div>
+    {action}
+  </div>
+);
+
+const LinkButton = ({ children, onClick }) => (
   <button
     type="button"
     onClick={onClick}
-    disabled={!clickable}
-    className={`w-full overflow-hidden rounded-[24px] border border-gray-100 bg-white p-5 text-left shadow-sm ${
-      clickable ? 'cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-md' : 'cursor-default'
-    }`}
+    className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-600 transition-colors hover:text-neutral-950"
   >
-    {isLoading ? (
-      <div className="animate-pulse space-y-4">
-        <div className="h-4 w-1/2 rounded bg-gray-100" />
-        <div className="h-8 w-3/4 rounded bg-gray-100" />
+    {children}
+    <ArrowRight size={13} />
+  </button>
+);
+
+const Kpi = ({ label, value, sub, icon: Icon, tone = 'neutral', onClick, loading }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className="group flex w-full flex-col rounded-2xl border border-neutral-200 bg-white p-4 text-left transition-all hover:border-neutral-300 hover:shadow-sm"
+  >
+    {loading ? (
+      <div className="animate-pulse space-y-3">
+        <div className="h-9 w-9 rounded-xl bg-neutral-100" />
+        <div className="h-6 w-2/3 rounded bg-neutral-100" />
+        <div className="h-3 w-1/2 rounded bg-neutral-100" />
       </div>
     ) : (
       <>
-        <div className="mb-3 flex items-start justify-between">
-          <div>
-            <p className="mb-1.5 text-[10px] font-semibold uppercase leading-none tracking-wider text-gray-400">{label}</p>
-            <h4 className="text-2xl font-semibold leading-none tracking-tight text-gray-950">{value}</h4>
-          </div>
-          {trend !== undefined ? (
-            <div className={`flex items-center gap-1 text-[10px] font-semibold ${trend > 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-              {trend > 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
-              {Math.abs(trend)}%
-            </div>
-          ) : null}
-        </div>
-        <div className="flex justify-end">
-          <div className={`flex h-10 w-10 items-center justify-center rounded-xl border ${accentClass} ${iconClass}`}>
-            <Icon size={18} strokeWidth={2.5} />
-          </div>
-        </div>
+        <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${TONES[tone]}`}>
+          <Icon size={17} />
+        </span>
+        <p className="mt-3 text-2xl font-semibold tracking-tight text-neutral-950">{value}</p>
+        <p className="mt-0.5 text-[13px] font-medium text-neutral-600">{label}</p>
+        {sub ? <p className="mt-1 text-xs text-neutral-400">{sub}</p> : null}
       </>
     )}
   </button>
 );
 
-const MiniStat = ({ label, value, icon: Icon, accentClass, iconClass, isLoading }) => (
-  <div className="flex min-h-[64px] cursor-default items-center justify-between rounded-[20px] border border-gray-100 bg-gray-50/50 p-4 transition-all hover:bg-white">
-    {isLoading ? (
-      <div className="h-4 w-full animate-pulse rounded bg-gray-100" />
-    ) : (
-      <>
-        <div>
-          <p className="mb-1 text-[9px] font-semibold uppercase leading-none tracking-wider text-gray-400">{label}</p>
-          <p className="text-[15px] font-semibold leading-none tracking-tight text-gray-950">Rs {value}</p>
-        </div>
-        <div className={`flex h-8 w-8 items-center justify-center rounded-lg border ${accentClass} ${iconClass}`}>
-          <Icon size={14} strokeWidth={2.5} />
-        </div>
-      </>
-    )}
-  </div>
-);
-
-const SimpleDonut = ({ data, colors }) => {
-  const total = data.reduce((sum, value) => sum + Number(value || 0), 0);
-  let cumulative = 0;
-
+const SplitBar = ({ parts }) => {
+  const total = parts.reduce((s, p) => s + Number(p.value || 0), 0);
   return (
-    <div className="relative mx-auto flex h-48 w-48 items-center justify-center">
-      <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90 transform">
-        {data.map((rawValue, index) => {
-          const value = Number(rawValue || 0);
-          const percent = total > 0 ? (value / total) * 100 : 0;
-          const offset = total > 0 ? (cumulative / total) * 100 : 0;
-          cumulative += value;
+    <div>
+      <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-neutral-100">
+        {total > 0
+          ? parts.map((p) => (
+              <div key={p.label} style={{ width: `${(p.value / total) * 100}%`, backgroundColor: p.color }} title={`${p.label}: ${inr(p.value)}`} />
+            ))
+          : null}
+      </div>
+      <div className="mt-3 space-y-2">
+        {parts.map((p) => (
+          <div key={p.label} className="flex items-center justify-between text-[13px]">
+            <span className="flex items-center gap-2 text-neutral-600">
+              <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: p.color }} />
+              {p.label}
+              {total > 0 ? <span className="text-xs text-neutral-400">{Math.round((p.value / total) * 100)}%</span> : null}
+            </span>
+            <span className="font-semibold text-neutral-900">{inr(p.value)}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
 
-          return (
-            <circle
-              key={colors[index] || index}
-              cx="18"
-              cy="18"
-              r="15.915"
-              fill="transparent"
-              stroke={colors[index]}
-              strokeWidth="4"
-              strokeDasharray={`${percent} ${100 - percent}`}
-              strokeDashoffset={-offset}
-              className="transition-all duration-1000 ease-out"
-            />
-          );
-        })}
+const PAY_COLORS = { cash: '#10B981', online: '#171717', wallet: '#F59E0B' };
+const payParts = (e) => [
+  { label: 'Cash', value: e.by_cash, color: PAY_COLORS.cash },
+  { label: 'Online', value: e.by_card, color: PAY_COLORS.online },
+  { label: 'Wallet', value: e.by_wallet, color: PAY_COLORS.wallet },
+];
+
+const Donut = ({ items }) => {
+  const total = items.reduce((s, i) => s + Number(i.value || 0), 0);
+  let acc = 0;
+  return (
+    <div className="relative mx-auto h-40 w-40">
+      <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90">
+        <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#F5F5F5" strokeWidth="4" />
+        {total > 0 &&
+          items.map((i) => {
+            const pct = (i.value / total) * 100;
+            const el = (
+              <circle key={i.label} cx="18" cy="18" r="15.915" fill="transparent" stroke={i.color} strokeWidth="4" strokeDasharray={`${pct} ${100 - pct}`} strokeDashoffset={-acc} />
+            );
+            acc += pct;
+            return el;
+          })}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400">Total</p>
-        <p className="text-xl font-bold leading-none tracking-tight text-gray-950">{total}</p>
+        <p className="text-2xl font-semibold text-neutral-950">{num(total)}</p>
+        <p className="text-xs text-neutral-500">trips</p>
       </div>
     </div>
   );
 };
 
-const SimpleBarChart = ({ data, color = '#10B981' }) => {
-  const values = data.map((item) => Number(item?.total || 0));
-  const maxValue = Math.max(...values, 0);
-
+const RevenueChart = ({ points }) => {
+  const [hover, setHover] = useState(null);
+  const data = Array.isArray(points) ? points : [];
+  const max = Math.max(...data.map((p) => Number(p.amount || 0)), 0);
   return (
-    <div className="flex h-48 w-full items-end justify-between gap-3 px-4">
-      {data.map((item) => {
-        const heightPercent = maxValue > 0 ? (Number(item?.total || 0) / maxValue) * 100 : 0;
-
-        return (
-          <div key={item.label} className="group flex flex-1 flex-col items-center gap-2">
-            <div className="relative flex h-full w-full items-end overflow-hidden rounded-lg bg-gray-50">
-              <div
-                style={{ height: `${heightPercent}%`, backgroundColor: color }}
-                className="w-full rounded-t-sm transition-all duration-500 group-hover:opacity-90"
-                title={`${item.label}: ${item.total}`}
-              />
-            </div>
-            <span className="text-[10px] font-semibold uppercase tracking-widest text-gray-400">{item.label}</span>
-          </div>
-        );
-      })}
-    </div>
-  );
-};
-
-const EarningsLineChart = ({ points }) => {
-  const [hoveredPoint, setHoveredPoint] = useState(null);
-  const safePoints = Array.isArray(points) && points.length ? points : [];
-  const maxValue = Math.max(...safePoints.map((item) => Number(item?.amount || 0)), 0);
-
-  const chartPoints = safePoints.map((item, index) => {
-    const x = safePoints.length === 1 ? 200 : (index / (safePoints.length - 1)) * 400;
-    const y = maxValue > 0 ? 90 - (Number(item?.amount || 0) / maxValue) * 60 : 90;
-    return { ...item, x, y };
-  });
-
-  const linePath = chartPoints
-    .map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`)
-    .join(' ');
-
-  const areaPath = chartPoints.length
-    ? `${linePath} L ${chartPoints[chartPoints.length - 1].x} 100 L ${chartPoints[0].x} 100 Z`
-    : '';
-
-  return (
-    <div className="relative mt-auto h-48 w-full">
-      {hoveredPoint ? (
-        <div className="absolute left-0 top-0 z-10 rounded-xl border border-emerald-100 bg-white/95 px-3 py-2 text-[11px] font-bold text-slate-700 shadow-lg">
-          <p className="uppercase tracking-wider text-slate-400">{hoveredPoint.label}</p>
-          <p>Rs {currency(hoveredPoint.amount)}</p>
+    <div className="relative">
+      {hover ? (
+        <div className="absolute left-0 top-0 z-10 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs shadow-sm">
+          <span className="text-neutral-500">{hover.label}: </span>
+          <span className="font-semibold text-neutral-900">{inr(hover.amount)}</span>
         </div>
       ) : null}
-
-      <svg viewBox="0 0 400 100" className="h-full w-full">
-        <defs>
-          <linearGradient id="dashboardLineFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#27AE60" stopOpacity="0.24" />
-            <stop offset="100%" stopColor="#27AE60" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path d={areaPath} fill="url(#dashboardLineFill)" />
-        <path d={linePath} fill="transparent" stroke="#27AE60" strokeWidth="3" />
-        {chartPoints.map((point) => (
-          <circle
-            key={point.label}
-            cx={point.x}
-            cy={point.y}
-            r="4.5"
-            fill="#27AE60"
-            className="cursor-pointer"
-            onMouseEnter={() => setHoveredPoint(point)}
-            onMouseLeave={() => setHoveredPoint(null)}
-          />
-        ))}
-      </svg>
-      <div className="mt-4 flex items-center justify-between px-2">
-        {safePoints.map((point) => (
-          <span key={point.label} className="text-[9px] font-semibold uppercase tracking-wider text-gray-400">
-            {point.label}
-          </span>
-        ))}
+      <div className="flex h-44 items-end gap-3">
+        {data.map((p) => {
+          const h = max > 0 ? Math.max((Number(p.amount || 0) / max) * 100, 3) : 3;
+          return (
+            <div key={p.label} className="flex h-full flex-1 flex-col items-center justify-end gap-2" onMouseEnter={() => setHover(p)} onMouseLeave={() => setHover(null)}>
+              <div className="flex w-full flex-1 items-end">
+                <div className="w-full rounded-t-md bg-neutral-900 transition-opacity hover:opacity-80" style={{ height: `${h}%` }} />
+              </div>
+              <span className="text-xs text-neutral-500">{p.label}</span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
 };
+
+const STATUS_STYLE = {
+  completed: 'bg-emerald-50 text-emerald-700',
+  cancelled: 'bg-rose-50 text-rose-700',
+  searching: 'bg-amber-50 text-amber-700',
+  accepted: 'bg-sky-50 text-sky-700',
+  ongoing: 'bg-sky-50 text-sky-700',
+};
+
+const timeAgo = (value) => {
+  if (!value) return '';
+  const diff = Math.max(0, Date.now() - new Date(value).getTime());
+  const m = Math.floor(diff / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} hr ago`;
+  return `${Math.floor(h / 24)} d ago`;
+};
+
+const ServiceCard = ({ icon: Icon, title, data, onClick, loading }) => (
+  <Card className="p-5">
+    <CardTitle
+      title={title}
+      action={<LinkButton onClick={onClick}>View all</LinkButton>}
+    />
+    {loading ? (
+      <div className="h-16 animate-pulse rounded-lg bg-neutral-100" />
+    ) : (
+      <div className="flex items-center gap-4">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-neutral-100 text-neutral-700">
+          <Icon size={20} />
+        </span>
+        <div className="grid flex-1 grid-cols-3 gap-3">
+          <div>
+            <p className="text-xl font-semibold text-neutral-950">{num(data.todayTrips)}</p>
+            <p className="text-xs text-neutral-500">Today · {inr(data.todayRevenue)}</p>
+          </div>
+          <div>
+            <p className="text-xl font-semibold text-neutral-950">{num(data.totalTrips)}</p>
+            <p className="text-xs text-neutral-500">Completed · {inr(data.totalRevenue)}</p>
+          </div>
+          <div>
+            <p className="text-xl font-semibold text-neutral-950">{num(data.cancelled)}</p>
+            <p className="text-xs text-neutral-500">Cancelled</p>
+          </div>
+        </div>
+      </div>
+    )}
+  </Card>
+);
 
 const MainDashboard = () => {
   const navigate = useNavigate();
+  const go = (path) => () => navigate(`/taxi/admin/${path}`);
   const [dashboard, setDashboard] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [dashboardError, setDashboardError] = useState('');
-  const [lastUpdatedAt, setLastUpdatedAt] = useState(null);
+  const [error, setError] = useState('');
+  const [updatedAt, setUpdatedAt] = useState(null);
+  const [payTab, setPayTab] = useState('today');
 
-  useEffect(() => {
-    let isMounted = true;
-
-    const fetchDashboardData = async ({ silent = false } = {}) => {
-      try {
-        if (silent) {
-          setIsRefreshing(true);
-        } else {
-          setIsLoading(true);
-        }
-        const response = await adminService.getDashboardData();
-        const data = response?.data || response;
-        if (!isMounted) {
-          return;
-        }
-
-        setDashboard(data || {});
-        setDashboardError('');
-        setLastUpdatedAt(new Date());
-      } catch (err) {
-        console.error('Dashboard Fetch Error:', err);
-        if (!isMounted) {
-          return;
-        }
-
-        setDashboardError(`Dashboard data is unavailable right now. Start the backend on ${BACKEND_LABEL} to load live metrics.`);
-      } finally {
-        if (!isMounted) {
-          return;
-        }
-
-        setIsLoading(false);
-        setIsRefreshing(false);
-      }
-    };
-
-    fetchDashboardData();
-
-    const intervalId = window.setInterval(() => {
-      fetchDashboardData({ silent: true });
-    }, DASHBOARD_REFRESH_INTERVAL_MS);
-
-    const handleWindowFocus = () => {
-      fetchDashboardData({ silent: true });
-    };
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        fetchDashboardData({ silent: true });
-      }
-    };
-
-    window.addEventListener('focus', handleWindowFocus);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    return () => {
-      isMounted = false;
-      window.clearInterval(intervalId);
-      window.removeEventListener('focus', handleWindowFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
+  const load = useCallback(async ({ silent = false } = {}) => {
+    try {
+      if (silent) setIsRefreshing(true);
+      else setIsLoading(true);
+      const response = await adminService.getDashboardData();
+      setDashboard(response?.data || response || {});
+      setError('');
+      setUpdatedAt(new Date());
+    } catch (err) {
+      console.error('Dashboard Fetch Error:', err);
+      setError(`Dashboard data is unavailable right now. Start the backend on ${BACKEND_LABEL} to load live metrics.`);
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
   }, []);
 
-  const todayTrips = dashboard?.todayTrips || {};
-  const overallTrips = dashboard?.overallTrips || {};
-  const todayEarnings = dashboard?.todayEarnings || {};
-  const overallEarnings = dashboard?.overallEarnings || {};
-  const cancelChart = dashboard?.cancelChart || {};
-  const notifiedSos = dashboard?.notifiedSos || {};
+  useEffect(() => {
+    load();
+    const id = window.setInterval(() => load({ silent: true }), REFRESH_MS);
+    const onVisible = () => { if (document.visibilityState === 'visible') load({ silent: true }); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [load]);
 
-  const todayTripSeries = useMemo(
-    () => [todayTrips.completed || 0, todayTrips.cancelled || 0, todayTrips.scheduled || 0],
-    [todayTrips.cancelled, todayTrips.completed, todayTrips.scheduled],
-  );
-  const overallTripSeries = useMemo(
-    () => [overallTrips.completed || 0, overallTrips.cancelled || 0, overallTrips.scheduled || 0],
+  const d = dashboard || {};
+  const drivers = d.totalDrivers || {};
+  const live = d.live || {};
+  const todayTrips = d.todayTrips || {};
+  const overallTrips = d.overallTrips || {};
+  const todayE = d.todayEarnings || {};
+  const overallE = d.overallEarnings || {};
+  const services = d.services || {};
+  const payouts = d.payouts || {};
+  const cancel = d.cancelChart || {};
+  const support = d.notifiedSos || {};
+  const recent = d.recentTrips || [];
+  const liveNow = Number(live.searching || 0) + Number(live.accepted || 0) + Number(live.ongoing || 0);
+  const payE = payTab === 'today' ? todayE : overallE;
+
+  const tripItems = useMemo(
+    () => [
+      { label: 'Completed', value: overallTrips.completed || 0, color: '#10B981' },
+      { label: 'Cancelled', value: overallTrips.cancelled || 0, color: '#F43F5E' },
+      { label: 'In progress', value: overallTrips.scheduled || 0, color: '#0EA5E9' },
+    ],
     [overallTrips.cancelled, overallTrips.completed, overallTrips.scheduled],
   );
-  const earningsChartPoints = useMemo(() => overallEarnings.chart || [], [overallEarnings.chart]);
-  const cancelChartPoints = useMemo(() => cancelChart.chart || [], [cancelChart.chart]);
 
   return (
-    <div className="min-h-screen -m-8 space-y-8 bg-[#f8fbff] p-8 font-sans text-gray-950 animate-in fade-in duration-700">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6 text-neutral-900">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold uppercase leading-none tracking-tight text-gray-900">Dashboard</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-neutral-950">Dashboard</h1>
+          <p className="mt-1 text-sm text-neutral-500">Rides, parcels, payments and drivers at a glance.</p>
         </div>
         <div className="flex items-center gap-3">
-          {lastUpdatedAt ? (
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
-              Updated {lastUpdatedAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+          {updatedAt ? (
+            <p className="text-xs text-neutral-500">
+              Updated {updatedAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
             </p>
           ) : null}
-          {isRefreshing ? (
-            <div className="flex items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
-              <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              Live Refresh
-            </div>
-          ) : null}
+          <button
+            type="button"
+            onClick={() => load({ silent: true })}
+            className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50"
+          >
+            <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} />
+            Refresh
+          </button>
         </div>
       </div>
 
-      {dashboardError ? (
-        <div className="flex items-start gap-3 rounded-[24px] border border-amber-200 bg-amber-50 p-5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
-            <CircleAlert size={18} />
-          </div>
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-800">Backend Offline</p>
-            <p className="mt-1 text-sm font-semibold text-amber-900">{dashboardError}</p>
-          </div>
+      {error ? (
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+          <CircleAlert size={18} className="mt-0.5 shrink-0 text-amber-700" />
+          <p className="text-sm text-amber-900">{error}</p>
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
-        <TopStatCard
-          label="Drivers Registered"
-          value={dashboard?.totalDrivers?.total || 0}
-          icon={UserPlus}
-          accentClass="border-emerald-100 bg-emerald-50"
-          iconClass="text-emerald-500"
-          isLoading={isLoading}
-          clickable
-          onClick={() => navigate('/taxi/admin/drivers')}
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+        <Kpi
+          label="Trips today"
+          value={num(todayTrips.completed)}
+          sub={`${num(todayTrips.cancelled)} cancelled · ${num(todayTrips.scheduled)} in progress`}
+          icon={Bike}
+          tone="green"
+          loading={isLoading}
+          onClick={go('trips')}
         />
-        <TopStatCard
-          label="Approved Drivers"
-          value={dashboard?.totalDrivers?.approved || 0}
-          icon={ShieldCheck}
-          accentClass="border-blue-100 bg-blue-50"
-          iconClass="text-blue-500"
-          isLoading={isLoading}
-          clickable
-          onClick={() => navigate('/taxi/admin/drivers')}
+        <Kpi
+          label="Revenue today"
+          value={inr(todayE.total)}
+          sub={`Commission ${inr(todayE.admin_commission)}`}
+          icon={IndianRupee}
+          tone="blue"
+          loading={isLoading}
+          onClick={go('earnings')}
         />
-        <TopStatCard
-          label="Waiting Approval"
-          value={dashboard?.totalDrivers?.declined || 0}
+        <Kpi
+          label="Live right now"
+          value={num(liveNow)}
+          sub={`${num(live.ongoing)} on trip · ${num(live.searching)} searching`}
+          icon={Activity}
+          tone="amber"
+          loading={isLoading}
+          onClick={go('ongoing')}
+        />
+        <Kpi
+          label="Drivers online"
+          value={num(drivers.online)}
+          sub={`of ${num(drivers.approved)} approved`}
+          icon={UserCheck}
+          tone="green"
+          loading={isLoading}
+          onClick={go('drivers/active')}
+        />
+        <Kpi
+          label="Pending approval"
+          value={num(drivers.pending)}
+          sub="Drivers waiting for review"
           icon={Clock}
-          accentClass="border-amber-100 bg-amber-50"
-          iconClass="text-amber-500"
-          isLoading={isLoading}
-          clickable
-          onClick={() => navigate('/taxi/admin/drivers/pending')}
+          tone={Number(drivers.pending) > 0 ? 'rose' : 'neutral'}
+          loading={isLoading}
+          onClick={go('drivers/pending')}
         />
-        <TopStatCard
-          label="Users Registered"
-          value={dashboard?.totalUsers || 0}
+        <Kpi
+          label="Customers"
+          value={num(d.totalUsers)}
+          sub={`+${num(d.newUsersToday)} today`}
           icon={Users}
-          accentClass="border-indigo-100 bg-indigo-50"
-          iconClass="text-indigo-500"
-          isLoading={isLoading}
-          clickable
-          onClick={() => navigate('/taxi/admin/users')}
+          tone="neutral"
+          loading={isLoading}
+          onClick={go('users')}
         />
       </div>
 
-      <button
-        type="button"
-        onClick={() => navigate('/taxi/admin/safety')}
-        className="w-full overflow-hidden rounded-[28px] border border-gray-100 bg-white p-8 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
-      >
-        <h3 className="mb-4 text-left text-[14px] font-semibold uppercase tracking-wider text-gray-400">Notified SOS</h3>
-        <div className="flex flex-col items-center py-6">
-          <div className="relative mb-4 flex h-24 w-24 items-center justify-center rounded-full bg-blue-50/50">
-            <div className="absolute inset-0 rounded-full border-2 border-dashed border-blue-200 animate-[spin_10s_linear_infinite]" />
-            <div className="relative z-10 rounded-2xl border border-blue-50 bg-white p-4 shadow-xl">
-              <div className="relative">
-                <History size={32} className="text-blue-500" />
-                <Search size={16} className="absolute -bottom-1 -right-1 rounded-full border border-gray-100 bg-white p-0.5 font-semibold text-gray-950" />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ServiceCard icon={Bike} title="Rides" data={services.ride || {}} loading={isLoading} onClick={go('trips')} />
+        <ServiceCard icon={Package} title="Parcel delivery" data={services.parcel || {}} loading={isLoading} onClick={go('deliveries')} />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="p-5 lg:col-span-2">
+          <CardTitle
+            title="Payments"
+            hint="Fare collected on completed trips, by how the customer paid"
+            action={
+              <div className="flex rounded-lg bg-neutral-100 p-0.5 text-xs font-semibold">
+                {[['today', 'Today'], ['overall', 'All time']].map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setPayTab(key)}
+                    className={`rounded-md px-3 py-1.5 transition-colors ${payTab === key ? 'bg-neutral-900 text-white' : 'text-neutral-600 hover:text-neutral-900'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            }
+          />
+          {isLoading ? (
+            <div className="h-40 animate-pulse rounded-lg bg-neutral-100" />
+          ) : (
+            <div className="grid gap-6 md:grid-cols-2">
+              <div>
+                <p className="text-xs text-neutral-500">Total collected</p>
+                <p className="mb-4 text-3xl font-semibold tracking-tight text-neutral-950">{inr(payE.total)}</p>
+                <SplitBar parts={payParts(payE)} />
+              </div>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between rounded-xl bg-neutral-50 p-4">
+                  <div>
+                    <p className="text-xs text-neutral-500">Admin commission</p>
+                    <p className="mt-0.5 text-lg font-semibold text-neutral-950">{inr(payE.admin_commission)}</p>
+                  </div>
+                  <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${TONES.green}`}><Banknote size={17} /></span>
+                </div>
+                <div className="flex items-center justify-between rounded-xl bg-neutral-50 p-4">
+                  <div>
+                    <p className="text-xs text-neutral-500">Driver earnings</p>
+                    <p className="mt-0.5 text-lg font-semibold text-neutral-950">{inr(payE.driver_earnings)}</p>
+                  </div>
+                  <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${TONES.blue}`}><Wallet size={17} /></span>
+                </div>
               </div>
             </div>
-          </div>
-          <p className="text-[34px] font-black leading-none tracking-tight text-gray-950">
-            {isLoading ? '--' : notifiedSos.total || 0}
-          </p>
-          <p className="mt-2 text-[16px] font-semibold uppercase tracking-tight text-gray-950">
-            {Number(notifiedSos.total || 0) > 0 ? 'Pending safety/support alerts' : 'No active alerts'}
-          </p>
-          <p className="mt-2 text-[12px] font-semibold text-gray-500">
-            Assigned: {notifiedSos.assigned || 0} | Closed: {notifiedSos.closed || 0}
-          </p>
-        </div>
-      </button>
+          )}
+        </Card>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-        <div className="flex flex-col rounded-[32px] border border-gray-100 bg-white p-8 shadow-sm">
-          <h3 className="mb-10 text-[14px] font-semibold uppercase tracking-wider text-gray-400">Today Trips</h3>
-          <div className="flex flex-1 flex-col items-center gap-10 md:flex-row">
-            <div className="flex-1">
-              <SimpleDonut data={todayTripSeries} colors={['#3B4687', '#EB5757', '#2D9CDB']} />
-            </div>
-            <div className="min-w-[180px] space-y-4">
-              {[
-                { label: 'Completed Rides', color: '#3B4687', value: todayTrips.completed || 0 },
-                { label: 'Cancelled Rides', color: '#EB5757', value: todayTrips.cancelled || 0 },
-                { label: 'Scheduled Rides', color: '#2D9CDB', value: todayTrips.scheduled || 0 },
-              ].map((item) => (
-                <div key={item.label} className="flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="h-3 w-3 rounded-sm" style={{ backgroundColor: item.color }} />
-                    <span className="text-[12px] font-semibold uppercase leading-none tracking-tight text-gray-600">{item.label}</span>
+        <Card className="p-5">
+          <CardTitle title="Needs attention" hint="Money and support items to act on" />
+          <div className="space-y-2.5">
+            {[
+              {
+                label: 'Withdrawal requests',
+                value: num(payouts.pendingWithdrawals),
+                sub: `${inr(payouts.pendingWithdrawalAmount)} to pay out`,
+                icon: Banknote,
+                tone: Number(payouts.pendingWithdrawals) > 0 ? 'amber' : 'neutral',
+                path: 'drivers/wallet/withdrawals',
+              },
+              {
+                label: 'Drivers owing the platform',
+                value: num(payouts.negativeWalletDrivers),
+                sub: `${inr(Math.abs(payouts.negativeWalletAmount || 0))} negative balance`,
+                icon: Wallet,
+                tone: Number(payouts.negativeWalletDrivers) > 0 ? 'rose' : 'neutral',
+                path: 'drivers/wallet/negative',
+              },
+              {
+                label: 'Open support tickets',
+                value: num(support.total),
+                sub: `${num(support.pending)} new · ${num(support.assigned)} assigned`,
+                icon: Headset,
+                tone: Number(support.total) > 0 ? 'blue' : 'neutral',
+                path: 'support/tickets',
+              },
+            ].map((row) => (
+              <button
+                key={row.label}
+                type="button"
+                onClick={go(row.path)}
+                className="flex w-full items-center gap-3 rounded-xl border border-neutral-200 p-3 text-left transition-colors hover:bg-neutral-50"
+              >
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${TONES[row.tone]}`}>
+                  <row.icon size={17} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-medium text-neutral-900">{row.label}</span>
+                  <span className="block truncate text-xs text-neutral-500">{isLoading ? '…' : row.sub}</span>
+                </span>
+                <span className="text-lg font-semibold text-neutral-950">{isLoading ? '–' : row.value}</span>
+              </button>
+            ))}
+          </div>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="p-5 lg:col-span-2">
+          <CardTitle
+            title="Revenue, last 6 months"
+            hint="Completed trips"
+            action={<LinkButton onClick={go('earnings')}>Earnings report</LinkButton>}
+          />
+          <RevenueChart points={overallE.chart} />
+        </Card>
+        <Card className="p-5">
+          <CardTitle title="Trip outcomes" hint="All time" />
+          <Donut items={tripItems} />
+          <div className="mt-4 space-y-2">
+            {tripItems.map((i) => (
+              <div key={i.label} className="flex items-center justify-between text-[13px]">
+                <span className="flex items-center gap-2 text-neutral-600">
+                  <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: i.color }} />
+                  {i.label}
+                </span>
+                <span className="font-semibold text-neutral-900">{num(i.value)}</span>
+              </div>
+            ))}
+            <p className="pt-1 text-xs text-neutral-400">Completion rate {d.performance_index || 0}%</p>
+          </div>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="p-5 lg:col-span-2">
+          <CardTitle title="Recent trips" action={<LinkButton onClick={go('trips')}>All trips</LinkButton>} />
+          {isLoading ? (
+            <div className="h-40 animate-pulse rounded-lg bg-neutral-100" />
+          ) : recent.length === 0 ? (
+            <p className="py-8 text-center text-sm text-neutral-500">No trips yet.</p>
+          ) : (
+            <div className="divide-y divide-neutral-100">
+              {recent.map((trip) => (
+                <div key={trip.id} className="flex items-center gap-3 py-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-neutral-100 text-neutral-700">
+                    {trip.serviceType === 'parcel' ? <Package size={16} /> : <Bike size={16} />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-medium text-neutral-900">{trip.pickup || 'Pickup'} → {trip.drop || 'Drop'}</p>
+                    <p className="text-xs text-neutral-500">{timeAgo(trip.createdAt)} · {String(trip.paymentMethod).toLowerCase()}</p>
                   </div>
-                  <span className="text-[14px] font-black text-gray-950">{item.value}</span>
+                  <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize ${STATUS_STYLE[trip.status] || 'bg-neutral-100 text-neutral-600'}`}>{trip.status}</span>
+                  <span className="w-16 text-right text-[13px] font-semibold text-neutral-900">{inr(trip.fare)}</span>
                 </div>
               ))}
             </div>
-          </div>
-        </div>
+          )}
+        </Card>
 
-        <div className="grid h-full grid-cols-2 gap-4">
-          <MiniStat label="Today Earnings" value={currency(todayEarnings.total)} icon={IndianRupee} accentClass="border-blue-200/50 bg-blue-200/20" iconClass="text-blue-600" isLoading={isLoading} />
-          <MiniStat label="By Cash" value={currency(todayEarnings.by_cash)} icon={Wallet} accentClass="border-emerald-200/50 bg-emerald-200/20" iconClass="text-emerald-600" isLoading={isLoading} />
-          <MiniStat label="By Wallet" value={currency(todayEarnings.by_wallet)} icon={Wallet} accentClass="border-amber-200/50 bg-amber-200/20" iconClass="text-amber-600" isLoading={isLoading} />
-          <MiniStat label="By Card/Online" value={currency(todayEarnings.by_card)} icon={CreditCard} accentClass="border-rose-200/50 bg-rose-200/20" iconClass="text-rose-600" isLoading={isLoading} />
-          <MiniStat label="Admin Commission" value={currency(todayEarnings.admin_commission)} icon={ShieldCheck} accentClass="border-indigo-200/50 bg-indigo-200/20" iconClass="text-indigo-600" isLoading={isLoading} />
-          <MiniStat label="Drivers Earnings" value={currency(todayEarnings.driver_earnings)} icon={UserCheck} accentClass="border-gray-200/70 bg-gray-200/30" iconClass="text-gray-700" isLoading={isLoading} />
-        </div>
-      </div>
-
-      <div className="w-full rounded-[32px] border border-gray-100 bg-white p-8 shadow-sm">
-        <h3 className="mb-10 text-[14px] font-semibold uppercase tracking-wider text-gray-400">Overall Trips</h3>
-        <div className="flex flex-col items-center gap-10 md:flex-row">
-          <div className="flex w-full justify-center md:w-auto md:flex-1">
-            <SimpleDonut data={overallTripSeries} colors={['#2D9CDB', '#EB5757', '#27AE60']} />
-          </div>
-          <div className="min-w-[180px] space-y-4 md:pr-10">
+        <Card className="p-5">
+          <CardTitle title="Cancellations" hint="Who cancelled, all time" action={<LinkButton onClick={go('trips')}>View</LinkButton>} />
+          <div className="space-y-3">
             {[
-              { label: 'Completed Rides', color: '#2D9CDB', value: overallTrips.completed || 0 },
-              { label: 'Cancelled Rides', color: '#EB5757', value: overallTrips.cancelled || 0 },
-              { label: 'Scheduled Rides', color: '#27AE60', value: overallTrips.scheduled || 0 },
-            ].map((item) => (
-              <div key={item.label} className="flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="h-3 w-3 rounded-sm" style={{ backgroundColor: item.color }} />
-                  <span className="text-[12px] font-semibold uppercase leading-none tracking-tight text-gray-600">{item.label}</span>
+              { label: 'By customers', value: cancel.byUser },
+              { label: 'By drivers', value: cancel.byDriver },
+              { label: 'No driver found', value: cancel.noDriver },
+            ].map((row) => {
+              const total = Number(cancel.total || 0);
+              const pct = total > 0 ? Math.round((Number(row.value || 0) / total) * 100) : 0;
+              return (
+                <div key={row.label}>
+                  <div className="mb-1 flex items-center justify-between text-[13px]">
+                    <span className="text-neutral-600">{row.label}</span>
+                    <span className="font-semibold text-neutral-900">{num(row.value)}</span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-100">
+                    <div className="h-full rounded-full bg-neutral-900" style={{ width: `${pct}%` }} />
+                  </div>
                 </div>
-                <span className="text-[14px] font-black text-gray-950">{item.value}</span>
-              </div>
-            ))}
+              );
+            })}
+            <p className="pt-1 text-xs text-neutral-400">{num(cancel.total)} cancelled in total</p>
           </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-        <div className="flex flex-col rounded-[32px] border border-gray-100 bg-white p-8 shadow-sm">
-          <h3 className="mb-10 text-[14px] font-semibold uppercase tracking-wider text-gray-400">Overall Earnings</h3>
-          <EarningsLineChart points={earningsChartPoints} />
-        </div>
-
-        <div className="grid h-full grid-cols-2 gap-4">
-          <MiniStat label="Overall Earnings" value={currency(overallEarnings.total)} icon={IndianRupee} accentClass="border-rose-200/50 bg-rose-200/20" iconClass="text-rose-600" isLoading={isLoading} />
-          <MiniStat label="By Cash" value={currency(overallEarnings.by_cash)} icon={Wallet} accentClass="border-amber-200/50 bg-amber-200/20" iconClass="text-amber-600" isLoading={isLoading} />
-          <MiniStat label="By Wallet" value={currency(overallEarnings.by_wallet)} icon={Wallet} accentClass="border-emerald-200/50 bg-emerald-200/20" iconClass="text-emerald-600" isLoading={isLoading} />
-          <MiniStat label="By Card/Online" value={currency(overallEarnings.by_card)} icon={CreditCard} accentClass="border-blue-200/50 bg-blue-200/20" iconClass="text-blue-600" isLoading={isLoading} />
-          <MiniStat label="Admin Commission" value={currency(overallEarnings.admin_commission)} icon={ShieldCheck} accentClass="border-indigo-200/50 bg-indigo-200/20" iconClass="text-indigo-600" isLoading={isLoading} />
-          <MiniStat label="Drivers Earnings" value={currency(overallEarnings.driver_earnings)} icon={UserCheck} accentClass="border-gray-200/70 bg-gray-200/30" iconClass="text-gray-700" isLoading={isLoading} />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-        <div className="flex flex-col rounded-[32px] border border-gray-100 bg-white p-8 shadow-sm">
-          <h3 className="mb-10 text-[14px] font-semibold uppercase tracking-wider text-gray-400">Cancellation Chart</h3>
-          <div className="h-48 w-full mt-auto">
-            <SimpleBarChart data={cancelChartPoints} color="#10B981" />
-          </div>
-          <div className="mt-8 flex flex-wrap justify-center gap-4">
-            {[
-              { label: 'Cancelled Due to No Drivers', color: '#3F51B5' },
-              { label: 'Cancelled By Users', color: '#FFB300' },
-              { label: 'Cancelled By Drivers', color: '#009688' },
-            ].map((item) => (
-              <div key={item.label} className="flex items-center gap-2">
-                <div className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
-                <span className="text-[9px] font-semibold uppercase tracking-tight text-gray-400">{item.label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid h-full grid-cols-2 gap-4">
-          <button
-            type="button"
-            onClick={() => navigate('/taxi/admin/trips')}
-            className="flex w-full items-center justify-between rounded-[28px] border border-gray-50 bg-white p-6 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
-          >
-            <div>
-              <p className="mb-1 text-[9px] font-semibold uppercase leading-none tracking-wider text-gray-400">Total Request Cancelled</p>
-              <p className="text-2xl font-semibold leading-none tracking-tight text-gray-950">{cancelChart.total || 0}</p>
-            </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-500">
-              <Bell size={18} />
-            </div>
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/taxi/admin/trips')}
-            className="flex w-full items-center justify-between rounded-[28px] border border-gray-50 bg-white p-6 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
-          >
-            <div>
-              <p className="mb-1 text-[9px] font-semibold uppercase leading-none tracking-widest text-gray-400">Cancelled By Users</p>
-              <p className="text-2xl font-semibold leading-none tracking-tight text-gray-950">{cancelChart.byUser || 0}</p>
-            </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-50 text-amber-500">
-              <CircleAlert size={18} />
-            </div>
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/taxi/admin/drivers')}
-            className="flex w-full items-center justify-between rounded-[28px] border border-gray-50 bg-white p-6 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
-          >
-            <div>
-              <p className="mb-1 text-[9px] font-semibold uppercase leading-none tracking-widest text-gray-400">Cancelled By Drivers</p>
-              <p className="text-2xl font-semibold leading-none tracking-tight text-gray-950">{cancelChart.byDriver || 0}</p>
-            </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 text-blue-500">
-              <Car size={18} />
-            </div>
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/taxi/admin/ongoing')}
-            className="flex w-full items-center justify-between rounded-[28px] border border-gray-50 bg-white p-6 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
-          >
-            <div>
-              <p className="mb-1 text-[9px] font-semibold uppercase leading-none tracking-wider text-gray-400">Cancelled By No Driver</p>
-              <p className="text-2xl font-semibold leading-none tracking-tight text-gray-950">{cancelChart.noDriver || 0}</p>
-            </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-cyan-50 text-cyan-500">
-              <UserPlus size={18} />
-            </div>
-          </button>
-        </div>
+        </Card>
       </div>
     </div>
   );
