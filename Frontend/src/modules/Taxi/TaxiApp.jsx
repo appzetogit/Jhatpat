@@ -131,7 +131,6 @@ const AdminDriverDetails = lazy(() => import('./modules/admin/pages/drivers/Driv
 const AdminPendingDrivers = lazy(() => import('./modules/admin/pages/drivers/PendingDrivers'));
 const AdminDriverRatings = lazy(() => import('./modules/admin/pages/drivers/DriverRatings'));
 const AdminDriverRatingDetail = lazy(() => import('./modules/admin/pages/drivers/DriverRatingDetail'));
-const AdminDriverWallet = lazy(() => import('./modules/admin/pages/drivers/DriverWallet'));
 const AdminNegativeBalanceDrivers = lazy(() => import('./modules/admin/pages/drivers/NegativeBalanceDrivers'));
 const AdminWithdrawalRequestDrivers = lazy(() => import('./modules/admin/pages/drivers/WithdrawalRequestDrivers'));
 const AdminWithdrawalRequestDetail = lazy(() => import('./modules/admin/pages/drivers/WithdrawalRequestDetail'));
@@ -141,7 +140,6 @@ const AdminDriverDocumentForm = lazy(() => import('./modules/admin/pages/drivers
 const AdminDriverBulkUpload = lazy(() => import('./modules/admin/pages/drivers/DriverBulkUpload'));
 const AdminDriverImportCreate = lazy(() => import('./modules/admin/pages/drivers/DriverImportCreate'));
 const AdminDriverAudit = lazy(() => import('./modules/admin/pages/drivers/DriverAudit'));
-const AdminPaymentMethods = lazy(() => import('./modules/admin/pages/drivers/PaymentMethods'));
 const AdminDriverCreate = lazy(() => import('./modules/admin/pages/drivers/CreateDriver'));
 const AdminDriverEdit = lazy(() => import('./modules/admin/pages/drivers/EditDriver'));
 const AdminReferralDashboard = lazy(() => import('./modules/admin/pages/referrals/ReferralDashboard'));
@@ -793,7 +791,7 @@ function TaxiApp() {
                 path="drivers/ratings/:id"
                 element={<AdminDriverRatingDetail />}
               />
-              <Route path="drivers/wallet" element={<AdminDriverWallet />} />
+              <Route path="drivers/wallet" element={<Navigate to="/taxi/admin/drivers/wallet/withdrawals" replace />} />
               <Route
                 path="drivers/wallet/negative"
                 element={<AdminNegativeBalanceDrivers />}
@@ -829,10 +827,6 @@ function TaxiApp() {
               <Route
                 path="driver-import/create"
                 element={<AdminDriverImportCreate />}
-              />
-              <Route
-                path="drivers/payment-methods"
-                element={<AdminPaymentMethods />}
               />
               <Route
                 path="drivers/audit/:id"

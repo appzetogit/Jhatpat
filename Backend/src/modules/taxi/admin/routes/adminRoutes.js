@@ -13,7 +13,6 @@ import {
   createOnboardingScreen,
   createPreference,
   createRole,
-  createPaymentMethod,
   createServiceLocation,
   createSetPrice,
   createUser,
@@ -29,7 +28,6 @@ import {
   deleteTripRequest,
   deletePreference,
   deleteRole,
-  deletePaymentMethod,
   deleteSetPrice,
   getSurgeSlots,
   getWebsite,
@@ -83,7 +81,6 @@ import {
   getOngoingRides,
   getOverallEarnings,
   getPaymentGateways,
-  getPaymentMethods,
   getPaymentSettings,
   getPreferences,
   getRideModules,
@@ -135,7 +132,6 @@ import {
   updateMailSettings,
   updateMapSettings,
   updatePaymentSettings,
-  updatePaymentMethod,
   updatePreferenceStatus,
   updateReferralTranslation,
   updateSetPrice,
@@ -325,10 +321,6 @@ adminRouter.get('/admin/integration-settings/payment-gateways', getPaymentGatewa
 adminRouter.get('/admin/integration-settings/payment-settings', getPaymentSettings);
 adminRouter.patch('/admin/integration-settings/payment-settings', updatePaymentSettings);
 
-adminRouter.get('/admin/payment-methods', authenticate(['admin']), getPaymentMethods);
-adminRouter.post('/admin/payment-methods', authenticate(['admin']), createPaymentMethod);
-adminRouter.patch('/admin/payment-methods/:id', authenticate(['admin']), updatePaymentMethod);
-adminRouter.delete('/admin/payment-methods/:id', authenticate(['admin']), deletePaymentMethod);
 
 adminRouter.get('/admin/integration-settings/sms', getSmsSettings);
 adminRouter.patch('/admin/integration-settings/sms', updateSmsSettings);

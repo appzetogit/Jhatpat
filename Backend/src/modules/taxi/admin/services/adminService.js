@@ -33,7 +33,6 @@ import { NotificationChannel } from '../models/NotificationChannel.js';
 import { UserPreference } from '../models/UserPreference.js';
 import { AdminRole } from '../models/AdminRole.js';
 import { PaymentGateway } from '../models/PaymentGateway.js';
-import { PaymentMethod } from '../models/PaymentMethod.js';
 import { OnboardingScreen } from '../models/OnboardingScreen.js';
 import { WithdrawalRequest } from '../models/WithdrawalRequest.js';
 import { SupportTicket } from '../../support/models/SupportTicket.js';
@@ -5999,82 +5998,6 @@ export const listDriverDocumentUploadFields = async ({ activeOnly = true } = {})
   };
 
   export const listPaymentGateways = async () => PaymentGateway.find().sort({ name: 1 }).lean();
-
-  export const listPaymentMethods = async () =>
-    PaymentMethod.find().sort({ createdAt: -1 }).lean();
-
-  export const createPaymentMethod = async (payload = {}) => {
-    const name = String(payload.method_name ?? payload.name ?? '').trim();
-    if (!name) {
-      throw new ApiError(400, 'Method name is required');
-    }
-
-    const fields = Array.isArray(payload.fields)
-      ? payload.fields
-        .map((field) => ({
-          type: String(field?.type || 'text'),
-          name: String(field?.name || '').trim(),
-          placeholder: String(field?.placeholder || '').trim(),
-          is_required: Boolean(field?.is_required),
-        }))
-        .filter((field) => field.name)
-      : [];
-
-    const method = await PaymentMethod.create({
-      name,
-      fields,
-      active: payload.active !== undefined ? Boolean(payload.active) : true,
-    });
-
-    return method.toObject();
-  };
-
-  export const updatePaymentMethod = async (id, payload = {}) => {
-    const update = {};
-
-    if (payload.method_name !== undefined || payload.name !== undefined) {
-      const name = String(payload.method_name ?? payload.name ?? '').trim();
-      if (!name) {
-        throw new ApiError(400, 'Method name is required');
-      }
-      update.name = name;
-    }
-
-    if (payload.fields !== undefined) {
-      const fields = Array.isArray(payload.fields)
-        ? payload.fields
-          .map((field) => ({
-            type: String(field?.type || 'text'),
-            name: String(field?.name || '').trim(),
-            placeholder: String(field?.placeholder || '').trim(),
-            is_required: Boolean(field?.is_required),
-          }))
-          .filter((field) => field.name)
-        : [];
-      update.fields = fields;
-    }
-
-    if (payload.active !== undefined) {
-      update.active = Boolean(payload.active);
-    }
-
-    const method = await PaymentMethod.findByIdAndUpdate(id, update, {
-      returnDocument: 'after',
-      runValidators: true,
-    });
-    if (!method) {
-      throw new ApiError(404, 'Payment method not found');
-    }
-    return method.toObject();
-  };
-
-  export const deletePaymentMethod = async (id) => {
-    const deleted = await PaymentMethod.findByIdAndDelete(id);
-    if (!deleted) {
-      throw new ApiError(404, 'Payment method not found');
-    }
-    return true;
-  };
 
   export const getPaymentSettings = async () => {
     const settings = await ensureThirdPartySettings();

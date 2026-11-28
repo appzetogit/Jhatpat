@@ -594,19 +594,6 @@ export const toggleChannelMail = asyncHandler(async (req, res) =>
 export const getPaymentGateways = asyncHandler(async (_req, res) =>
   ok(res, { results: await adminService.listPaymentGateways() }),
 );
-export const getPaymentMethods = asyncHandler(async (_req, res) =>
-  ok(res, { results: await adminService.listPaymentMethods() }),
-);
-export const createPaymentMethod = asyncHandler(async (req, res) =>
-  ok(res, await adminService.createPaymentMethod(req.body)),
-);
-export const updatePaymentMethod = asyncHandler(async (req, res) =>
-  ok(res, await adminService.updatePaymentMethod(req.params.id, req.body)),
-);
-export const deletePaymentMethod = asyncHandler(async (req, res) => {
-  await adminService.deletePaymentMethod(req.params.id);
-  ok(res, { deleted: true });
-});
 export const getPaymentSettings = asyncHandler(async (_req, res) =>
   ok(res, await adminService.getPaymentSettings()),
 );
