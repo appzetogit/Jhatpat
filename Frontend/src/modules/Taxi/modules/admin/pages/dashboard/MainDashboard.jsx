@@ -347,7 +347,7 @@ const MainDashboard = () => {
           icon={UserCheck}
           tone="green"
           loading={isLoading}
-          onClick={go('drivers/active')}
+          onClick={go('drivers')}
         />
         <Kpi
           label="Pending approval"

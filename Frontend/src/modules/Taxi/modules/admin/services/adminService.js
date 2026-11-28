@@ -55,15 +55,10 @@ export const adminService = {
     return api.get(`/admin/drivers?${params}`);
   },
 
-  bulkImportDrivers: (payload) => api.post('/admin/drivers/bulk-import', payload),
   getDriver: (id) => api.get(`/admin/drivers/${id}`),
-  createDriver: (driverData) => api.post('/admin/drivers', driverData),
   updateDriverStatus: (id, data) => api.patch(`/admin/drivers/${id}`, data),
   updateDriverPassword: (id, password) => api.patch(`/admin/drivers/update-password/${id}`, { password }),
   deleteDriver: (id) => api.delete(`/admin/drivers/${id}`),
-  getDriverDeleteRequests: () => api.get('/admin/drivers/delete-requests'),
-  approveDriverDeleteRequest: (id) => api.patch(`/admin/drivers/delete-requests/${id}/approve`),
-  rejectDriverDeleteRequest: (id, adminNote = '') => api.patch(`/admin/drivers/delete-requests/${id}/reject`, { adminNote }),
   getDriverNeededDocuments: (templateType = 'document') =>
     api.get(`/admin/driver-management/driver-needed-document?template_type=${encodeURIComponent(templateType)}`),
   getDriverNeededDocument: (id) => api.get(`/admin/driver-management/driver-needed-document/${id}`),

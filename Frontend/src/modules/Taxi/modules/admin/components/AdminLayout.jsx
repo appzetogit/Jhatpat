@@ -769,7 +769,6 @@ const AdminLayout = () => {
             subItems: [
               { label: 'Pending Drivers', path: '/taxi/admin/drivers/pending', permission: 'drivers.view' },
               { label: 'Approved Drivers', path: '/taxi/admin/drivers', permission: 'drivers.view' },
-              { label: 'Active Drivers', path: '/taxi/admin/drivers/active', permission: 'drivers.view' },
               { label: 'Drivers Ratings', path: '/taxi/admin/drivers/ratings', permission: 'drivers.view' },
               {
                 label: 'Driver Wallet',
@@ -778,9 +777,7 @@ const AdminLayout = () => {
                   { label: 'Negative Balance Drivers', path: '/taxi/admin/drivers/wallet/negative', permission: 'wallet.view' },
                 ],
               },
-              { label: 'Delete Request Drivers', path: '/taxi/admin/drivers/delete-requests', permission: 'drivers.view' },
               { label: 'Driver Needed Documents', path: '/taxi/admin/drivers/documents', permission: 'drivers.view' },
-              { label: 'Driver Bulk Upload', path: '/taxi/admin/drivers/bulk-upload', permission: 'drivers.view' },
             ],
           },
           {

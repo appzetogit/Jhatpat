@@ -134,13 +134,9 @@ const AdminDriverRatingDetail = lazy(() => import('./modules/admin/pages/drivers
 const AdminNegativeBalanceDrivers = lazy(() => import('./modules/admin/pages/drivers/NegativeBalanceDrivers'));
 const AdminWithdrawalRequestDrivers = lazy(() => import('./modules/admin/pages/drivers/WithdrawalRequestDrivers'));
 const AdminWithdrawalRequestDetail = lazy(() => import('./modules/admin/pages/drivers/WithdrawalRequestDetail'));
-const AdminDriverDeleteRequests = lazy(() => import('./modules/admin/pages/drivers/DriverDeleteRequests'));
 const AdminGlobalDocuments = lazy(() => import('./modules/admin/pages/drivers/GlobalDocuments'));
 const AdminDriverDocumentForm = lazy(() => import('./modules/admin/pages/drivers/DriverDocumentForm'));
-const AdminDriverBulkUpload = lazy(() => import('./modules/admin/pages/drivers/DriverBulkUpload'));
-const AdminDriverImportCreate = lazy(() => import('./modules/admin/pages/drivers/DriverImportCreate'));
 const AdminDriverAudit = lazy(() => import('./modules/admin/pages/drivers/DriverAudit'));
-const AdminDriverCreate = lazy(() => import('./modules/admin/pages/drivers/CreateDriver'));
 const AdminDriverEdit = lazy(() => import('./modules/admin/pages/drivers/EditDriver'));
 const AdminReferralDashboard = lazy(() => import('./modules/admin/pages/referrals/ReferralDashboard'));
 const AdminUserReferralSettings = lazy(() => import('./modules/admin/pages/referrals/UserReferralSettings'));
@@ -758,9 +754,6 @@ function TaxiApp() {
 
             {/* Admin Module Routes */}
             <Route path="admin/login" element={<Navigate to="/admin/login" replace />} />
-            <Route path="driver-import/create" element={<AdminLayout />}>
-              <Route index element={<AdminDriverImportCreate />} />
-            </Route>
             <Route path="admin" element={<AdminLayout />}>
               <Route index element={<Navigate to="/taxi/admin/dashboard" />} />
               <Route path="dashboard" element={<AdminDashboard />} />
@@ -775,8 +768,8 @@ function TaxiApp() {
               <Route path="users/:id" element={<AdminUserDetails />} />
 
               <Route path="drivers" element={<AdminDriverList />} />
-              <Route path="drivers/active" element={<AdminDriverList mode="active" />} />
-              <Route path="drivers/create" element={<AdminDriverCreate />} />
+              <Route path="drivers/active" element={<Navigate to="/taxi/admin/drivers" replace />} />
+              <Route path="drivers/create" element={<Navigate to="/taxi/admin/drivers" replace />} />
               <Route path="drivers/edit/:id" element={<AdminDriverEdit />} />
               <Route path="drivers/:id" element={<AdminDriverDetails />} />
               <Route
@@ -805,10 +798,6 @@ function TaxiApp() {
                 element={<AdminWithdrawalRequestDetail />}
               />
               <Route
-                path="drivers/delete-requests"
-                element={<AdminDriverDeleteRequests />}
-              />
-              <Route
                 path="drivers/documents"
                 element={<AdminGlobalDocuments />}
               />
@@ -819,14 +808,6 @@ function TaxiApp() {
               <Route
                 path="drivers/documents/edit/:id"
                 element={<AdminDriverDocumentForm />}
-              />
-              <Route
-                path="drivers/bulk-upload"
-                element={<AdminDriverBulkUpload />}
-              />
-              <Route
-                path="driver-import/create"
-                element={<AdminDriverImportCreate />}
               />
               <Route
                 path="drivers/audit/:id"

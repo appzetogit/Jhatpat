@@ -81,9 +81,6 @@ export const deleteAdminAccount = asyncHandler(async (req, res) => {
 export const getUsers = asyncHandler(async (req, res) =>
   ok(res, await adminService.listUsers(req.query)),
 );
-export const bulkImportDrivers = asyncHandler(async (req, res) =>
-  ok(res, await adminService.bulkImportDrivers(req.body)),
-);
 export const createUser = asyncHandler(async (req, res) =>
   ok(res, await adminService.createUser(req.body)),
 );
@@ -191,31 +188,6 @@ export const permanentlyDeleteDeletedDriver = asyncHandler(async (req, res) => {
   ok(res, { deleted: true });
 });
 
-export const getDriverDeletionRequests = asyncHandler(async (req, res) =>
-  ok(res, await adminService.listDriverDeletionRequests(req.query)),
-);
-
-export const approveDriverDeletionRequest = asyncHandler(async (req, res) =>
-  ok(
-    res,
-    await adminService.approveDriverDeletionRequest(req.params.id, req.auth?.sub),
-  ),
-);
-
-export const rejectDriverDeletionRequest = asyncHandler(async (req, res) =>
-  ok(
-    res,
-    await adminService.rejectDriverDeletionRequest(
-      req.params.id,
-      req.body,
-      req.auth?.sub,
-    ),
-  ),
-);
-
-export const createDriver = asyncHandler(async (req, res) =>
-  ok(res, await adminService.createDriver(req.body, req.auth?.admin)),
-);
 export const getDriver = asyncHandler(async (req, res) =>
   ok(res, await adminService.getDriverById(req.params.id, req.auth?.admin)),
 );
