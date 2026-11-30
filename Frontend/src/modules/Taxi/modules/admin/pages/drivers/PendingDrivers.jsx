@@ -265,6 +265,15 @@ const PendingDrivers = () => {
   const showingFrom = totalEntries === 0 ? 0 : startIndex + 1;
   const showingTo = totalEntries === 0 ? 0 : Math.min(startIndex + pendingDrivers.length, totalEntries);
 
+  // Riders who applied in the delivery app wait here too; they are approved from the
+  // Delivery Partners screen (one approval creates both halves), so each row opens it.
+  const riderRows = pendingRiders.filter((r) => {
+    const term = searchTerm.trim().toLowerCase();
+    if (!term) return true;
+    return [r.name, r.phone, r.mobile, r.zone, r.city].some((v) => String(v || '').toLowerCase().includes(term));
+  });
+  const openRiderReview = () => navigate('/admin/food/delivery-partners/join-request');
+
   return (
     <div className="min-h-screen bg-gray-50 p-6 lg:p-8 font-sans text-gray-900">
       {error && (
@@ -284,27 +293,6 @@ const PendingDrivers = () => {
         </div>
       </div>
 
-      {pendingRiders.length > 0 && (
-        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 md:flex-row md:items-center md:justify-between">
-          <div className="text-sm text-amber-900">
-            <p className="font-semibold">
-              {pendingRiders.length} delivery rider {pendingRiders.length === 1 ? 'application is' : 'applications are'} waiting for approval
-            </p>
-            <p className="mt-0.5 text-amber-800">
-              {pendingRiders.slice(0, 3).map((r) => r.name || r.phone).filter(Boolean).join(', ')}
-              {pendingRiders.length > 3 ? ` and ${pendingRiders.length - 3} more` : ''} signed up in the delivery app. Approve
-              them under Food &rsaquo; Delivery Partners; they appear here once approved.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate('/admin/food/delivery-partners/join-request')}
-            className="shrink-0 rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700"
-          >
-            Review rider applications
-          </button>
-        </div>
-      )}
 
       {onboarding.length > 0 && (
         <div className="bg-white rounded-xl border border-gray-200 p-5 mb-6">
@@ -396,12 +384,46 @@ const PendingDrivers = () => {
                 <tr>
                   <td colSpan="10" className="px-6 py-12 text-center text-gray-400">Loading pending drivers...</td>
                 </tr>
-              ) : pendingDrivers.length === 0 ? (
+              ) : pendingDrivers.length === 0 && riderRows.length === 0 ? (
                 <tr>
                   <td colSpan="10" className="px-6 py-12 text-center text-gray-400">No pending drivers found.</td>
                 </tr>
               ) : (
-                pendingDrivers.map((driver) => (
+                [...riderRows.map((r) => (
+                  <tr key={`rider-${r._id}`} className="hover:bg-gray-50/60 transition-colors">
+                    <td className="px-6 py-4 text-gray-900">
+                      {r.name || 'Unknown'}
+                      <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">Delivery app</span>
+                    </td>
+                    <td className="px-4 py-4">{r.zone || r.city || 'India'}</td>
+                    <td className="px-4 py-4 font-medium text-gray-800">{r.phone || r.mobile || 'N/A'}</td>
+                    <td className="px-4 py-4">{Array.isArray(r.serviceCapabilities) && r.serviceCapabilities.length ? r.serviceCapabilities.join(', ') : 'Delivery rider'}</td>
+                    <td className="px-4 py-4 text-center">
+                      <button
+                        onClick={openRiderReview}
+                        className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-gray-200 text-indigo-600 hover:bg-indigo-50 transition-colors"
+                        title="Review documents"
+                      >
+                        <FileText size={16} />
+                      </button>
+                    </td>
+                    <td className="px-4 py-4 text-center">
+                      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">PENDING</span>
+                    </td>
+                    <td className="px-4 py-4 text-center text-gray-400 italic">-</td>
+                    <td className="px-4 py-4 text-center text-xs text-gray-400">No ratings yet</td>
+                    <td className="px-4 py-4 text-center text-gray-600">{formatDate(r.createdAt)}</td>
+                    <td className="px-6 py-4 text-right">
+                      <button
+                        onClick={openRiderReview}
+                        className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-gray-800"
+                      >
+                        Review
+                      </button>
+                    </td>
+                  </tr>
+                )),
+                ...pendingDrivers.map((driver) => (
                   <tr key={driver.id} className="hover:bg-gray-50/60 transition-colors">
                     <td className="px-6 py-4 text-gray-900">{driver.name}</td>
                     <td className="px-4 py-4">{driver.serviceLocation}</td>
@@ -451,7 +473,7 @@ const PendingDrivers = () => {
                       </div>
                     </td>
                   </tr>
-                ))
+                ))]
               )}
             </tbody>
           </table>
