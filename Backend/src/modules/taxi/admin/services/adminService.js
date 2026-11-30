@@ -5606,20 +5606,6 @@ export const listDriverDocumentUploadFields = async ({ activeOnly = true } = {})
 
 
 
-  export const listLanguages = async () => AppLanguage.find().sort({ code: 1 }).lean();
-
-  export const updateLanguageStatus = async (id, payload) => {
-    const language = await AppLanguage.findByIdAndUpdate(id, { active: Number(payload.active) }, { returnDocument: 'after' });
-    if (!language) throw new ApiError(404, 'Language not found');
-    return language.toObject();
-  };
-
-  export const deleteLanguage = async (id) => {
-    const deleted = await AppLanguage.findByIdAndDelete(id);
-    if (!deleted) throw new ApiError(404, 'Language not found');
-    return true;
-  };
-
   export const listPreferences = async () => UserPreference.find().sort({ createdAt: -1 }).lean();
 
   export const createPreference = async (payload) => {
@@ -6266,85 +6252,6 @@ export const buildDriverDutyReport = async (query = {}) => {
   export const deleteAppModule = async (id) => {
     const deleted = await TaxiAppModule.findByIdAndDelete(id);
     if (!deleted) throw new ApiError(404, 'App module registration not found');
-    return true;
-  };
-
-  export const listOnboardingScreens = async (audience) => {
-    const query = {};
-    if (audience) {
-      query.$or = [{ audience: audience }, { screen: audience }];
-    }
-    return OnboardingScreen.find(query).sort({ order: 1 }).lean();
-  };
-
-  export const createOnboardingScreen = async (payload = {}) => {
-    const audience = String(payload.audience || payload.screen || 'user').trim().toLowerCase();
-    if (!['user', 'driver'].includes(audience)) {
-      throw new ApiError(400, 'Valid onboarding audience is required');
-    }
-
-    const title = String(payload.title || '').trim();
-    if (!title) {
-      throw new ApiError(400, 'Onboarding title is required');
-    }
-
-    const item = await OnboardingScreen.create({
-      audience,
-      screen: audience,
-      order: Number(payload.order || 1),
-      title,
-      description: String(payload.description || '').trim(),
-      active: payload.active !== undefined ? normalizeBoolean(payload.active) : true,
-    });
-
-    return item.toObject();
-  };
-
-  export const updateOnboardingScreen = async (id, payload = {}) => {
-    const update = {};
-
-    if (payload.audience !== undefined || payload.screen !== undefined) {
-      const audience = String(payload.audience || payload.screen || '').trim().toLowerCase();
-      if (!['user', 'driver'].includes(audience)) {
-        throw new ApiError(400, 'Valid onboarding audience is required');
-      }
-      update.audience = audience;
-      update.screen = audience;
-    }
-    if (payload.order !== undefined) {
-      update.order = Number(payload.order || 1);
-    }
-    if (payload.title !== undefined) {
-      const title = String(payload.title || '').trim();
-      if (!title) {
-        throw new ApiError(400, 'Onboarding title is required');
-      }
-      update.title = title;
-    }
-    if (payload.description !== undefined) {
-      update.description = String(payload.description || '').trim();
-    }
-    if (payload.active !== undefined) {
-      update.active = normalizeBoolean(payload.active);
-    }
-
-    const item = await OnboardingScreen.findByIdAndUpdate(
-      id,
-      { $set: update },
-      { returnDocument: 'after', runValidators: true },
-    );
-    if (!item) {
-      throw new ApiError(404, 'Onboarding screen not found');
-    }
-
-    return item.toObject();
-  };
-
-  export const deleteOnboardingScreen = async (id) => {
-    const deleted = await OnboardingScreen.findByIdAndDelete(id);
-    if (!deleted) {
-      throw new ApiError(404, 'Onboarding screen not found');
-    }
     return true;
   };
 

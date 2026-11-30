@@ -8,7 +8,6 @@ import {
   createAppModule,
   createGoodsType,
   createDriverNeededDocument,
-  createOnboardingScreen,
   createPreference,
   createRole,
   createServiceLocation,
@@ -19,8 +18,6 @@ import {
   deleteDriver,
   deleteDriverNeededDocument,
   deleteGoodsType,
-  deleteOnboardingScreen,
-  deleteLanguage,
   deleteOngoingRide,
   deleteTripRequest,
   deletePreference,
@@ -53,7 +50,6 @@ import {
   getDriverNeededDocument,
   getDriverNeededDocuments,
   getDriverProfile,
-  getDriverOnboarding,
   getDrivers,
   getDriverRatings,
   getDriverRatingDetail,
@@ -69,7 +65,6 @@ import {
   getReferralTranslations,
   getGeneralSettingsCategory,
   getLandingPageSettings,
-  getLanguages,
   getMailSettings,
   getMapSettings,
   getNearbyServiceLocations,
@@ -88,7 +83,6 @@ import {
   getServiceLocations,
   getSmsSettings,
   getTodayEarnings,
-  getUserOnboarding,
   getUser,
   getUsers,
   getDeletedUsers,
@@ -120,10 +114,8 @@ import {
   updateDriverPassword,
   updateFirebaseSettings,
   updateGoodsType,
-  updateOnboardingScreen,
   updateGeneralSettingsCategory,
   updateLandingPageSettings,
-  updateLanguageStatus,
   updateMailSettings,
   updateMapSettings,
   updatePaymentSettings,
@@ -286,9 +278,6 @@ adminRouter.patch('/admin/zones/:id', updateZone);
 adminRouter.delete('/admin/zones/:id', deleteZone);
 adminRouter.patch('/admin/zones/:id/toggle-status', toggleZoneStatus);
 
-adminRouter.get('/admin/languages', getLanguages);
-adminRouter.patch('/admin/languages/:id/status', updateLanguageStatus);
-adminRouter.delete('/admin/languages/:id', deleteLanguage);
 
 adminRouter.get('/admin/preferences', getPreferences);
 adminRouter.post('/admin/preferences', createPreference);
@@ -333,11 +322,6 @@ adminRouter.patch('/admin/landing-page/settings', authenticate(['admin']), updat
 // router-level admin guard never covered them -- letting anyone create, rewrite or
 // delete the onboarding screens every new customer sees. The admin panel already
 // sends its admin token on these paths.
-adminRouter.get('/on-boarding', getUserOnboarding);
-adminRouter.post('/on-boarding', authenticate(['admin']), createOnboardingScreen);
-adminRouter.patch('/on-boarding/:id', authenticate(['admin']), updateOnboardingScreen);
-adminRouter.delete('/on-boarding/:id', authenticate(['admin']), deleteOnboardingScreen);
-adminRouter.get('/on-boarding-driver', getDriverOnboarding);
 
 adminRouter.get('/admin/reports/user/download', downloadUserReport);
 adminRouter.get('/admin/reports/driver/download', downloadDriverReport);

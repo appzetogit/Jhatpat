@@ -45,11 +45,6 @@ const Onboarding = () => {
       navigate('/', { replace: true });
       return;
     }
-    // Try to fetch slides from API
-    fetch('/api/v1/on-boarding')
-      .then(r => r.json())
-      .then(data => { if (data?.slides?.length) setSlides(data.slides); })
-      .catch(() => {}); // silent fallback to FALLBACK_SLIDES
   }, []);
 
   const finish = () => {

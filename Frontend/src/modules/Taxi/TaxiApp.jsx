@@ -180,7 +180,6 @@ const AdminBidRideSettings = lazy(() => import('./modules/admin/pages/settings/B
 const AdminWalletSettings = lazy(() => import('./modules/admin/pages/settings/WalletSettings'));
 const AdminTipSettings = lazy(() => import('./modules/admin/pages/settings/TipSettings'));
 const AdminAppModules = lazy(() => import('./modules/admin/pages/settings/AppModules'));
-const AdminOnboardingScreens = lazy(() => import('./modules/admin/pages/settings/OnboardingScreens'));
 const AdminPaymentGateways = lazy(() => import('./modules/admin/pages/settings/PaymentGateways'));
 const AdminSMSGateways = lazy(() => import('./modules/admin/pages/settings/SMSGateways'));
 const AdminFirebaseSettings = lazy(() => import('./modules/admin/pages/settings/FirebaseSettings'));
@@ -200,7 +199,6 @@ const AdminDriverDutyReport = lazy(() => import('./modules/admin/pages/reports/D
 const AdminFinanceReport = lazy(() => import('./modules/admin/pages/reports/FinanceReport'));
 
 // Masters Management
-const AdminLanguages = lazy(() => import('./modules/admin/pages/masters/Languages'));
 const AdminPreferences = lazy(() => import('./modules/admin/pages/masters/Preferences'));
 
 // Admin Management
@@ -990,7 +988,6 @@ function TaxiApp() {
               />
 
               {/* Masters Management */}
-              <Route path="masters/languages" element={<AdminLanguages />} />
               <Route
                 path="masters/countries"
                 element={<AdminCountryManagement />}
@@ -1033,10 +1030,6 @@ function TaxiApp() {
               <Route
                 path="settings/app/country"
                 element={<AdminCountryManagement />}
-              />
-              <Route
-                path="settings/app/onboard"
-                element={<AdminOnboardingScreens />}
               />
 
               <Route

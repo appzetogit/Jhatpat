@@ -186,12 +186,6 @@ export const adminService = {
   /**
    * Languages Management (Master)
    */
-  getLanguages: (params) => api.get('/admin/languages', { params }),
-  createLanguage: (data) => api.post('/admin/languages', data),
-  getLanguage: (id) => api.get(`/admin/languages/${id}`),
-  updateLanguage: (id, data) => api.patch(`/admin/languages/${id}`, data),
-  updateLanguageStatus: (id, data) => api.patch(`/admin/languages/${id}/status`, data),
-  deleteLanguage: (id) => api.delete(`/admin/languages/${id}`),
 
   /**
    * Preferences Management (Master)
@@ -257,13 +251,6 @@ export const adminService = {
   /**
    * Onboarding Screens Management
    */
-  getOnboardingScreens: (role = 'user') => {
-    const path = role === 'user' ? '/on-boarding' : `/on-boarding-${role}`;
-    return api.get(path);
-  },
-  createOnboardingScreen: (payload) => api.post('/on-boarding', payload),
-  updateOnboardingScreen: (id, payload) => api.patch(`/on-boarding/${id}`, payload),
-  deleteOnboardingScreen: (id) => api.delete(`/on-boarding/${id}`),
 
   getWebsite: () => api.get('/admin/website'),
   saveWebsite: (data) => api.put('/admin/website', data),

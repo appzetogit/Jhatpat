@@ -487,18 +487,6 @@ export const updateReferralTranslation = asyncHandler(async (req, res) =>
   ok(res, await adminService.updateReferralTranslation(req.params.languageCode, req.body)),
 );
 
-export const getLanguages = asyncHandler(async (_req, res) => {
-  const items = await adminService.listLanguages();
-  res.json({ success: true, paginator: { data: items }, results: items });
-});
-export const updateLanguageStatus = asyncHandler(async (req, res) =>
-  ok(res, await adminService.updateLanguageStatus(req.params.id, req.body)),
-);
-export const deleteLanguage = asyncHandler(async (req, res) => {
-  await adminService.deleteLanguage(req.params.id);
-  ok(res, { deleted: true });
-});
-
 export const getPreferences = asyncHandler(async (_req, res) => {
   const items = await adminService.listPreferences();
   res.json({ success: true, paginator: { data: items }, results: items });
@@ -599,28 +587,6 @@ export const getMailSettings = asyncHandler(async (_req, res) =>
 );
 export const updateMailSettings = asyncHandler(async (req, res) =>
   ok(res, { settings: await adminService.updateMailSettings(req.body) }),
-);
-
-export const getUserOnboarding = asyncHandler(async (_req, res) =>
-  res.json({
-    success: true,
-    results: await adminService.listOnboardingScreens("user"),
-  }),
-);
-export const getDriverOnboarding = asyncHandler(async (_req, res) =>
-  res.json({
-    success: true,
-    results: await adminService.listOnboardingScreens("driver"),
-  }),
-);
-export const createOnboardingScreen = asyncHandler(async (req, res) =>
-  ok(res, await adminService.createOnboardingScreen(req.body)),
-);
-export const updateOnboardingScreen = asyncHandler(async (req, res) =>
-  ok(res, await adminService.updateOnboardingScreen(req.params.id, req.body)),
-);
-export const deleteOnboardingScreen = asyncHandler(async (req, res) =>
-  ok(res, await adminService.deleteOnboardingScreen(req.params.id)),
 );
 
 export const downloadUserReport = asyncHandler(async (req, res) => {

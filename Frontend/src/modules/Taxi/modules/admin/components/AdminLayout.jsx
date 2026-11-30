@@ -819,14 +819,6 @@ const AdminLayout = () => {
         ],
       },
       {
-        title: 'Masters',
-        items: [
-          { icon: Globe, label: 'Language', path: '/taxi/admin/masters/languages', permission: 'settings.view' },
-          // { icon: Star, label: 'Preferences', path: '/taxi/admin/masters/preferences' },
-          // { icon: ShieldCheck, label: 'Roles', path: '/taxi/admin/masters/roles' },
-        ],
-      },
-      {
         title: 'Settings',
         items: [
           {
@@ -848,7 +840,6 @@ const AdminLayout = () => {
             subItems: [
               { label: 'Wallet Settings', path: '/taxi/admin/settings/app/wallet', permission: 'settings.view' },
               { label: 'Tip Settings', path: '/taxi/admin/settings/app/tip', permission: 'settings.view' },
-              { label: 'Mobile App Landing/Onboard Screens Settings', path: '/taxi/admin/settings/app/onboard', permission: 'settings.view' },
             ],
           },
           // {
