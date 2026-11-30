@@ -51,8 +51,7 @@ import {
   getDriverNeededDocuments,
   getDriverProfile,
   getDrivers,
-  getDriverRatings,
-  getDriverRatingDetail,
+  getDriverOnboarding,
   getNegativeBalanceDrivers,
   getDriverWithdrawalSummaries,
   getDriverWithdrawals,
@@ -177,6 +176,7 @@ adminRouter.get('/admin/users/:id/requests', getUserRequests);
 adminRouter.get('/admin/users/:id/wallet-history', getUserWalletHistory);
 
 adminRouter.get('/admin/drivers', getDrivers);
+adminRouter.get('/admin/drivers/onboarding', authenticate(['admin']), getDriverOnboarding);
 adminRouter.get('/admin/drivers/deleted', authenticate(['admin']), getDeletedDrivers);
 adminRouter.patch('/admin/drivers/deleted/:id/restore', authenticate(['admin']), restoreDeletedDriver);
 adminRouter.delete('/admin/drivers/deleted/:id', authenticate(['admin']), permanentlyDeleteDeletedDriver);
@@ -208,8 +208,6 @@ adminRouter.get('/admin/wallet/drivers/withdrawals/request/:requestId', authenti
 adminRouter.get('/admin/wallet/drivers/:id/withdrawals', authenticate(['admin']), getDriverWithdrawals);
 adminRouter.patch('/admin/wallet/drivers/withdrawals/:requestId/approve', authenticate(['admin']), approveDriverWithdrawalRequest);
 adminRouter.patch('/admin/wallet/drivers/withdrawals/:requestId/reject', authenticate(['admin']), rejectDriverWithdrawalRequest);
-adminRouter.get('/admin/driver-ratings', authenticate(['admin']), getDriverRatings);
-adminRouter.get('/admin/driver-ratings/:id', authenticate(['admin']), getDriverRatingDetail);
 
 
 adminRouter.get('/countries', getCountries);

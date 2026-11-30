@@ -24,6 +24,7 @@ import { findOverlappingSlot, normalizeSurgeSlot } from '../../common/surgeSlot.
 import { ServiceLocation } from '../models/ServiceLocation.js';
 import { Vehicle } from '../models/Vehicle.js';
 import { Driver } from '../../driver/models/Driver.js';
+import { DriverRegistrationSession } from '../../driver/models/DriverRegistrationSession.js';
 import { Zone } from '../../driver/models/Zone.js';
 import { Ride } from '../../user/models/Ride.js';
 import { AppLanguage } from '../models/AppLanguage.js';
@@ -94,7 +95,9 @@ const ADMIN_RIDE_LIST_PROJECTION =
   'timeChargeAmount pickupLocation dropLocation pickupAddress dropAddress lastDriverLocation ' +
   'cancelled_by cancellation_reason cancellation_charge cancellation_status ' +
   'pending_cancellation_due recovery_status recovered_in_ride recovered_at ' +
-  'cancellation_time recovered_cancellation_due';
+  'cancellation_time recovered_cancellation_due ' +
+  'acceptedAt arrivedAt startedAt completedAt estimatedDistanceMeters estimatedDurationMinutes ' +
+  'commissionAmount driverEarnings promo feedback bookingMode';
 
 const buildPaginator = (items, page = 1, limit = 50) => {
   const safePage = Number(page) || 1;
@@ -2059,6 +2062,36 @@ export const adjustUserWallet = async (id, payload = {}) => {
   return { balance: Number(nextBalance.toFixed(2)) };
 };
 
+// Drivers who have started signing up in the driver app but have not submitted yet.
+// A registration session lives only while it is valid (it expires on its own), so this
+// is "who is onboarding right now"; once they submit they appear as pending drivers.
+const ONBOARDING_STEPS = ['otp_verified', 'personal_saved', 'vehicle_saved', 'documents_saved'];
+export const listDriverOnboarding = async () => {
+  const sessions = await DriverRegistrationSession.find({
+    status: { $in: ONBOARDING_STEPS },
+    expiresAt: { $gt: new Date() },
+  })
+    .sort({ updatedAt: -1 })
+    .limit(100)
+    .select('registrationId phone status personal.fullName personal.email vehicle.registerFor vehicle.locationName vehicle.city createdAt updatedAt')
+    .lean();
+  return {
+    results: sessions.map((session) => ({
+      id: String(session.registrationId || session._id),
+      name: session.personal?.fullName || '',
+      phone: session.phone || '',
+      email: session.personal?.email || '',
+      step: ONBOARDING_STEPS.indexOf(session.status) + 1,
+      total_steps: ONBOARDING_STEPS.length,
+      status: session.status,
+      register_for: session.vehicle?.registerFor || '',
+      location: session.vehicle?.locationName || session.vehicle?.city || '',
+      started_at: session.createdAt,
+      last_activity: session.updatedAt,
+    })),
+  };
+};
+
 export const listDrivers = async ({ page = 1, limit = 50, status, search, approve, isOnline } = {}, currentAdmin = null) => {
   const safePage = Number(page) || 1;
   const safeLimit = Number(limit) || 50;
@@ -2136,78 +2169,6 @@ export const listDrivers = async ({ page = 1, limit = 50, status, search, approv
       total,
       last_page: Math.max(1, Math.ceil(total / safeLimit)),
     },
-  };
-};
-
-export const listDriverRatings = async ({ page = 1, limit = 50, search = '' }) => {
-  const safePage = Number(page) || 1;
-  const safeLimit = Number(limit) || 50;
-  const start = (safePage - 1) * safeLimit;
-  const term = String(search || '').trim();
-
-  const query = { deletedAt: null };
-  if (term) {
-    const regex = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    query.$or = [{ name: regex }, { phone: regex }, { email: regex }];
-  }
-
-  const [drivers, total] = await Promise.all([
-    Driver.find(query).sort({ rating: -1, createdAt: -1 }).skip(start).limit(safeLimit).lean(),
-    Driver.countDocuments(query),
-  ]);
-
-  return {
-    results: drivers.map((driver) => ({
-      _id: driver._id,
-      name: driver.name || '',
-      mobile: driver.phone || '',
-      phone: driver.phone || '',
-      email: driver.email || '',
-      rating: Number(driver.ratingCount || 0) > 0 ? Number(driver.rating || 0) : 0,
-      rating_count: Number(driver.ratingCount || 0),
-      transport_type: driver.registerFor || driver.vehicleType || '',
-    })),
-    paginator: {
-      current_page: safePage,
-      per_page: safeLimit,
-      total,
-      last_page: Math.max(1, Math.ceil(total / safeLimit)),
-    },
-  };
-};
-
-export const getDriverRatingDetail = async (id) => {
-  const driver = await Driver.findById(id).lean();
-  if (!driver) {
-    throw new ApiError(404, 'Driver not found');
-  }
-
-  const rides = await Ride.find({ driverId: driver._id }).sort({ createdAt: -1 }).lean();
-
-  return {
-    driver: {
-      _id: driver._id,
-      name: driver.name || '',
-      phone: driver.phone || '',
-      email: driver.email || '',
-      rating: Number(driver.ratingCount || 0) > 0 ? Number(driver.rating || 0) : 0,
-      rating_count: Number(driver.ratingCount || 0),
-      transport_type: driver.registerFor || driver.vehicleType || '',
-      vehicle_make: driver.vehicleMake || '',
-      vehicle_model: driver.vehicleModel || '',
-      vehicle_number: driver.vehicleNumber || '',
-      image: driver.profile_image || driver.avatar || '',
-      vehicle_image: 'https://img.freepik.com/free-vector/yellow-passenger-transport-taxi-car_1017-4886.jpg',
-    },
-    reviews: rides.map((ride) => ({
-      _id: ride._id,
-      request_id: String(ride._id),
-      date: ride.createdAt,
-      pickup_location: ride.pickupLocation?.coordinates
-        ? `${ride.pickupLocation.coordinates[1]}, ${ride.pickupLocation.coordinates[0]}`
-        : 'N/A',
-      rating: Number(driver.ratingCount || 0) > 0 ? Number(driver.rating || 0) : 0,
-    })),
   };
 };
 
@@ -3179,6 +3140,25 @@ const formatRidePointLabel = (point, fallback = 'Unknown') => {
   return fallback;
 };
 
+// Extra detail for the admin "View" popup: when each step happened, trip size, what
+// the platform and the captain earned, any promo and the customer's feedback.
+const toAdminBookingExtras = (ride) => ({
+  acceptedAt: ride.acceptedAt || null,
+  arrivedAt: ride.arrivedAt || null,
+  startedAt: ride.startedAt || null,
+  completedAt: ride.completedAt || null,
+  distanceKm: Number(ride.estimatedDistanceMeters) > 0 ? Number((Number(ride.estimatedDistanceMeters) / 1000).toFixed(1)) : null,
+  durationMin: Number(ride.estimatedDurationMinutes) > 0 ? Math.round(Number(ride.estimatedDurationMinutes)) : null,
+  commissionAmount: Number(ride.commissionAmount || 0),
+  driverEarnings: Number(ride.driverEarnings || 0),
+  promoCode: ride.promo?.code || '',
+  promoDiscount: Number(ride.promo?.discount_amount || 0),
+  rating: ride.feedback?.rating ?? null,
+  feedbackComment: ride.feedback?.comment || '',
+  tipAmount: Number(ride.feedback?.tipAmount || 0),
+  bookingMode: ride.bookingMode || 'normal',
+});
+
 const toAdminRideRow = (ride) => {
   const requestCode = `REQ_${String(ride._id).slice(-12).toUpperCase()}`;
   const status = String(ride.status || '').toLowerCase();
@@ -3199,6 +3179,7 @@ const toAdminRideRow = (ride) => {
     id: String(ride._id),
     requestId: requestCode,
     bookingType: 'RIDE',
+    ...toAdminBookingExtras(ride),
     date: ride.createdAt,
     userName: ride.userId?.name || 'Unknown User',
     driverName: ride.driverId?.name || 'Unassigned',
@@ -3265,6 +3246,7 @@ const toAdminDeliveryRow = (ride) => {
     id: String(ride._id),
     requestId: requestCode,
     bookingType: 'PARCEL',
+    ...toAdminBookingExtras(ride),
     date: ride.createdAt,
     userName: ride.userId?.name || parcel.senderName || 'Unknown User',
     driverName: ride.driverId?.name || 'Unassigned',

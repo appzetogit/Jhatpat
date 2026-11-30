@@ -129,8 +129,6 @@ const AdminUserDetails = lazy(() => import('./modules/admin/pages/users/UserDeta
 const AdminDriverList = lazy(() => import('./modules/admin/pages/drivers/DriverList'));
 const AdminDriverDetails = lazy(() => import('./modules/admin/pages/drivers/DriverDetails'));
 const AdminPendingDrivers = lazy(() => import('./modules/admin/pages/drivers/PendingDrivers'));
-const AdminDriverRatings = lazy(() => import('./modules/admin/pages/drivers/DriverRatings'));
-const AdminDriverRatingDetail = lazy(() => import('./modules/admin/pages/drivers/DriverRatingDetail'));
 const AdminNegativeBalanceDrivers = lazy(() => import('./modules/admin/pages/drivers/NegativeBalanceDrivers'));
 const AdminWithdrawalRequestDrivers = lazy(() => import('./modules/admin/pages/drivers/WithdrawalRequestDrivers'));
 const AdminWithdrawalRequestDetail = lazy(() => import('./modules/admin/pages/drivers/WithdrawalRequestDetail'));
@@ -769,18 +767,11 @@ function TaxiApp() {
               <Route path="drivers/active" element={<Navigate to="/taxi/admin/drivers" replace />} />
               <Route path="drivers/create" element={<Navigate to="/taxi/admin/drivers" replace />} />
               <Route path="drivers/edit/:id" element={<AdminDriverEdit />} />
+              <Route path="drivers/ratings" element={<Navigate to="/taxi/admin/drivers" replace />} />
               <Route path="drivers/:id" element={<AdminDriverDetails />} />
               <Route
                 path="drivers/pending"
                 element={<AdminPendingDrivers />}
-              />
-              <Route
-                path="drivers/ratings"
-                element={<AdminDriverRatings />}
-              />
-              <Route
-                path="drivers/ratings/:id"
-                element={<AdminDriverRatingDetail />}
               />
               <Route path="drivers/wallet" element={<Navigate to="/taxi/admin/drivers/wallet/withdrawals" replace />} />
               <Route

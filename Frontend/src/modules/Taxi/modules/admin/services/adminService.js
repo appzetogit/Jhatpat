@@ -50,6 +50,7 @@ export const adminService = {
   /**
    * Driver Management
    */
+  getDriverOnboarding: () => api.get('/admin/drivers/onboarding'),
   getDrivers: (page = 1, limit = 50, filters = {}) => {
     const params = new URLSearchParams({ page, limit, ...filters }).toString();
     return api.get(`/admin/drivers?${params}`);

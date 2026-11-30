@@ -326,7 +326,7 @@ const TAXI_ADMIN_RULES = [
   rule(/^\/admin\/reports(\/|$)/, 'reports'),
   rule(/^\/admin\/users(\/|$)/, 'customers'),
   rule(/^\/admin\/wallet(\/|$)/, 'wallet'),
-  rule(/^\/admin\/(drivers|driver-ratings)(\/|$)/, 'delivery'),
+  rule(/^\/admin\/(drivers)(\/|$)/, 'delivery'),
   rule(/^\/admin\/(driver-management|types|preferences|goods-types)(\/|$)/, 'fleet'),
   rule(/^\/admin\/(zones|service-locations|airports)(\/|$)/, 'zones'),
   rule(/^\/admin\/(trips|ride-requests|ongoing-rides|deliveries)(\/|$)/, 'orders'),

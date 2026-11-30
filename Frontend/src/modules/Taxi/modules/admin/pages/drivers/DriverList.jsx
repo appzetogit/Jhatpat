@@ -57,6 +57,7 @@ const DriverList = ({ mode = 'approved' }) => {
           rating: Number(d.rating_count || d.ratingCount || 0) > 0
             ? Number(d.rating || d.average_rating || d.avg_rating || 0)
             : 0,
+          ratingCount: Number(d.rating_count || d.ratingCount || 0),
           isOnline: Boolean(d.isOnline),
           registeredAt: d.createdAt || null,
           status: mode === 'active' ? 'Online' : (d.approve ? 'Approved' : (d.status || 'Approved')),
@@ -316,11 +317,15 @@ const DriverList = ({ mode = 'approved' }) => {
                       </span>
                     </td>
                     <td className="px-4 py-4">
-                      <div className="flex items-center gap-0.5">
-                        {[1, 2, 3, 4, 5].map((s) => (
-                          <Star key={s} size={13} className={s <= driver.rating ? "fill-amber-400 text-amber-400" : "text-gray-200"} />
-                        ))}
-                      </div>
+                      {driver.ratingCount > 0 ? (
+                        <div className="flex items-center gap-1.5">
+                          <Star size={14} className="fill-amber-400 text-amber-400" />
+                          <span className="text-sm font-semibold text-gray-900">{Number(driver.rating).toFixed(1)}</span>
+                          <span className="text-xs text-gray-400">({driver.ratingCount})</span>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-gray-400">No ratings yet</span>
+                      )}
                     </td>
                     <td className="px-4 py-4 text-xs text-gray-400 whitespace-nowrap">{formatDate(driver.registeredAt)}</td>
                     <td className="px-4 py-4 text-center">

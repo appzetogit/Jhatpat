@@ -14,6 +14,8 @@ import {
   Star,
   Trash2,
   XCircle,
+  Phone,
+  UserPlus,
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -47,6 +49,21 @@ const PendingDrivers = () => {
    * never be offered an order.
    */
   const [pendingRiders, setPendingRiders] = useState([]);
+  // Drivers part-way through signing up in the driver app (not submitted yet).
+  const [onboarding, setOnboarding] = useState([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => adminService.getDriverOnboarding()
+      .then((res) => {
+        const rows = res?.data?.results || res?.results || [];
+        if (!cancelled) setOnboarding(Array.isArray(rows) ? rows : []);
+      })
+      .catch(() => {});
+    load();
+    const id = window.setInterval(load, 30000);
+    return () => { cancelled = true; window.clearInterval(id); };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -286,6 +303,42 @@ const PendingDrivers = () => {
           >
             Review rider applications
           </button>
+        </div>
+      )}
+
+      {onboarding.length > 0 && (
+        <div className="bg-white rounded-xl border border-gray-200 p-5 mb-6">
+          <div className="mb-4 flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-50 text-sky-600"><UserPlus size={18} /></span>
+            <div>
+              <h3 className="text-sm font-semibold text-gray-900">Onboarding in progress ({onboarding.length})</h3>
+              <p className="text-xs text-gray-400">Signing up in the driver app right now. They move to Pending once they submit.</p>
+            </div>
+          </div>
+          <div className="divide-y divide-gray-100">
+            {onboarding.map((o) => (
+              <div key={o.id} className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3">
+                <div className="min-w-[180px] flex-1">
+                  <p className="text-sm font-medium text-gray-900">{o.name || 'Name not entered yet'}</p>
+                  <p className="text-xs text-gray-500">{[o.register_for, o.location].filter(Boolean).join(' · ') || 'Vehicle not chosen yet'}</p>
+                </div>
+                <div className="w-[260px]">
+                  <div className="flex gap-1">
+                    {Array.from({ length: o.total_steps || 4 }).map((_, i) => (
+                      <span key={i} className={`h-1.5 flex-1 rounded-full ${i < o.step ? 'bg-emerald-500' : 'bg-gray-200'}`} />
+                    ))}
+                  </div>
+                  <p className="mt-1 text-[11px] text-gray-500">
+                    Step {o.step} of {o.total_steps || 4}: {['Phone verified', 'Personal details saved', 'Vehicle saved', 'Documents saved'][Math.max(0, o.step - 1)]}
+                  </p>
+                </div>
+                <p className="w-[110px] text-xs text-gray-400">Started {formatDate(o.started_at)}</p>
+                <a href={`tel:${String(o.phone).replace(/[^\d+]/g, '')}`} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+                  <Phone size={12} /> {o.phone}
+                </a>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

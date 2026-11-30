@@ -120,17 +120,12 @@ export const adjustUserWallet = asyncHandler(async (req, res) =>
   ok(res, await adminService.adjustUserWallet(req.params.id, req.body)),
 );
 
+export const getDriverOnboarding = asyncHandler(async (_req, res) =>
+  ok(res, await adminService.listDriverOnboarding()),
+);
 export const getDrivers = asyncHandler(async (req, res) => {
   ok(res, await adminService.listDrivers(req.query, req.auth?.admin));
 });
-
-export const getDriverRatings = asyncHandler(async (req, res) =>
-  ok(res, await adminService.listDriverRatings(req.query)),
-);
-
-export const getDriverRatingDetail = asyncHandler(async (req, res) =>
-  ok(res, await adminService.getDriverRatingDetail(req.params.id)),
-);
 
 export const listDriverWalletHistory = asyncHandler(async (req, res) =>
   ok(res, await adminService.listDriverWalletHistory(req.params.id)),
