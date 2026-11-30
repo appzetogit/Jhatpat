@@ -826,7 +826,7 @@ const AdminLayout = () => {
             label: 'Business Settings',
             permission: 'settings.view',
             subItems: [
-              { label: 'General Settings', path: '/taxi/admin/settings/business/general', permission: 'settings.view' },
+              { label: 'Theme Colors', path: '/taxi/admin/settings/business/general', permission: 'settings.view' },
               { label: 'Customization Settings', path: '/taxi/admin/settings/business/customization', permission: 'settings.view' },
               { label: 'Logo Management', path: '/taxi/admin/settings/business/logos', permission: 'settings.view' },
               { label: 'Transport Ride Settings', path: '/taxi/admin/settings/business/transport-ride', permission: 'settings.view' },

@@ -344,15 +344,15 @@ const GeneralSettings = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 p-6 lg:p-10 font-sans">
-      <ManagedInMasterNotice what="The app name, logo, contact number and currency" />
+      <ManagedInMasterNotice what="The app name, logo, favicon, contact number and currency" />
 
       {/* Header */}
       <div className="mb-10 flex items-center justify-between">
-        <h1 className="text-[15px] font-black text-gray-800 uppercase tracking-widest">GENERAL SETTINGS</h1>
+        <h1 className="text-[15px] font-black text-gray-800 uppercase tracking-widest">THEME COLORS</h1>
         <div className="flex items-center gap-1.5 text-[11px] font-bold text-gray-400 uppercase tracking-widest">
-          <span>General Settings</span>
+          <span>Business Settings</span>
           <ChevronRight size={12} strokeWidth={3} />
-          <span className="text-gray-600">General Settings</span>
+          <span className="text-gray-600">Theme Colors</span>
         </div>
       </div>
 
@@ -364,27 +364,9 @@ const GeneralSettings = () => {
             <ColorField label="Admin Theme Color" name="admin_theme_color" value={settings.customization.admin_theme_color} onChange={(n, v) => handleChange('customization', n, v)} placeholder={DEFAULT_ADMIN_THEME_COLOR} defaultValue={DEFAULT_ADMIN_THEME_COLOR} />
             <ColorField label="Landing Website Theme Color" name="landing_theme_color" value={settings.customization.landing_theme_color} onChange={(n, v) => handleChange('customization', n, v)} placeholder={DEFAULT_LANDING_THEME_COLOR} defaultValue={DEFAULT_LANDING_THEME_COLOR} />
             <ColorField label="Side Text Bar Color" name="sidebar_text_color" value={settings.customization.sidebar_text_color} onChange={(n, v) => handleChange('customization', n, v)} placeholder={DEFAULT_SIDEBAR_TEXT_COLOR} defaultValue={DEFAULT_SIDEBAR_TEXT_COLOR} />
-            <InputField label="App Name" name="app_name" value={settings.general.app_name} onChange={(n, v) => handleChange('general', n, v)} placeholder={configuredAppName} />
-            <InputField label="Currency Symbol" name="currency_symbol" value={settings.customization.currency_symbol} onChange={(n, v) => handleChange('customization', n, v)} placeholder="₹" />
           </div>
         </SectionCard>
 
-        {/* Media Assets */}
-        <SectionCard title="Image Section">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-            <ImageUploadBox title="Brand Logo" size="750px x 100px" preview={settings.general.logo || settings.customization.logo || settings.general.brand_logo} onUpload={(file) => handleLogoUpload(file)} onClear={() => handleChange('general', 'logo', '')} />
-            <ImageUploadBox
-              title="Favicon"
-              size="80px x 80px"
-              preview={settings.general.favicon || settings.customization.favicon}
-              onUpload={(file) => handleFaviconUpload(file)}
-              onClear={() => {
-                handleChange('general', 'favicon', '');
-                setLiveFavicon('');
-              }}
-            />
-          </div>
-        </SectionCard>
 
 
 
