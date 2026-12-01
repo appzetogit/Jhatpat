@@ -26,7 +26,7 @@ import { getBidRideSettings } from './transportSettingsService.js';
 import { computeRideFare } from '../common/rideFare.js';
 import { pickSurgeSlot, surgeFromPercent } from '../common/surgeSlot.js';
 import { SurgeSlot } from '../admin/models/SurgeSlot.js';
-import { measureTrip, measureTripRoad } from '../common/tripMeasure.js';
+import { measureTrip, measureTripRoad, distanceBetweenMeters } from '../common/tripMeasure.js';
 
 import { taxiReferralFor } from '../../../core/referral/referralSettings.service.js';
 const clearUserActiveRideIfPresent = async (user) => {
@@ -1034,6 +1034,7 @@ export const quoteRideFares = async ({
     // distance it is being charged for. Without it the app displayed its own
     // straight-line figure beside a road-distance fare -- two numbers for one
     // journey, and the smaller one on screen.
+    logger.info(`[quote] pickup=${pickupPoint[1].toFixed(5)},${pickupPoint[0].toFixed(5)} drop=${dropPoint[1].toFixed(5)},${dropPoint[0].toFixed(5)} straight=${Math.round(distanceBetweenMeters({ lat: pickupPoint[1], lng: pickupPoint[0] }, { lat: dropPoint[1], lng: dropPoint[0] }))}m measured=${Math.round(distanceMeters)}m mode=${travelModeForVehicle(vehicleById.get(vehicleTypeId))} vehicle=${vehicleTypeId} transport=${transportType} fare=${fare ? fare.total : 'n/a'}`);
     return {
       vehicleTypeId,
       available: Boolean(fare),
