@@ -590,7 +590,7 @@ const normalizeVehicleKeys = (vehicles = []) => {
 
 // A bike is priced on the route a bike takes (Google's TWO_WHEELER mode), the same
 // distance Google Maps shows a rider; every other vehicle on the car route.
-const isTwoWheelerVehicle = (vehicle) => /(bike|scooter|motorcycle|motorbike)/i.test(
+const isTwoWheelerVehicle = (vehicle) => /\b(bike|scooter|motorcycle|motorbike)\b/i.test(
   [vehicle?.name, vehicle?.vehicle_type, vehicle?.icon_types].filter(Boolean).join(' '),
 );
 const travelModeForVehicle = (vehicle) => (isTwoWheelerVehicle(vehicle) ? 'TWO_WHEELER' : 'DRIVE');
