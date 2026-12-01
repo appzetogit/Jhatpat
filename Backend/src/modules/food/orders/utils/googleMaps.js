@@ -4,11 +4,11 @@ import { logger } from '../../../../utils/logger.js';
 const ROUTES_URL = 'https://routes.googleapis.com/directions/v2:computeRoutes';
 
 /**
- * Driving route via the Routes API (the legacy Directions / Distance Matrix
+ * Route via the Routes API (DRIVE by default; TWO_WHEELER follows the roads a bike can take) (the legacy Directions / Distance Matrix
  * APIs are not enabled on current keys and answer REQUEST_DENIED).
  * @returns {Promise<{polyline: string, distanceMeters: number|null, durationSeconds: number|null}|null>}
  */
-export async function computeRoute(origin, destination, apiKey, { timeoutMs = 5000 } = {}) {
+export async function computeRoute(origin, destination, apiKey, { timeoutMs = 5000, travelMode = 'DRIVE' } = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -23,7 +23,7 @@ export async function computeRoute(origin, destination, apiKey, { timeoutMs = 50
             body: JSON.stringify({
                 origin: { location: { latLng: { latitude: Number(origin.lat), longitude: Number(origin.lng) } } },
                 destination: { location: { latLng: { latitude: Number(destination.lat), longitude: Number(destination.lng) } } },
-                travelMode: 'DRIVE',
+                travelMode,
             }),
         });
         const data = await res.json();

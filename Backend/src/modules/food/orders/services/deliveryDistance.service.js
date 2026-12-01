@@ -48,8 +48,8 @@ const cache = new Map();
  * 4 decimal places is about 11 metres — finer than the accuracy of a pinned
  * address, and coarse enough that repeated cart views share one entry.
  */
-const cacheKey = (origin, destination) =>
-    `${origin.lat.toFixed(4)},${origin.lng.toFixed(4)}|${destination.lat.toFixed(4)},${destination.lng.toFixed(4)}`;
+const cacheKey = (origin, destination, travelMode = 'DRIVE') =>
+    `${travelMode}|${origin.lat.toFixed(4)},${origin.lng.toFixed(4)}|${destination.lat.toFixed(4)},${destination.lng.toFixed(4)}`;
 
 const readCache = (key) => {
     const hit = cache.get(key);
@@ -76,14 +76,18 @@ const round2 = (n) => Math.round(Number(n) * 100) / 100;
 
 const isPoint = (p) => p && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng));
 
-const fetchRoadDistanceKm = async (origin, destination) => {
+const fetchRoadDistanceKm = async (origin, destination, travelMode = 'DRIVE') => {
     const apiKey = await getGoogleMapsApiKey();
     if (!apiKey) {
         logger.warn('[delivery-distance] no Google Maps key; using scaled straight-line distance');
         return null;
     }
 
-    const route = await computeRoute(origin, destination, apiKey, { timeoutMs: REQUEST_TIMEOUT_MS });
+    let route = await computeRoute(origin, destination, apiKey, { timeoutMs: REQUEST_TIMEOUT_MS, travelMode });
+    // Not every place has a two-wheeler route; a car route is the next best measure.
+    if ((!route || !Number.isFinite(route.distanceMeters)) && travelMode !== 'DRIVE') {
+        route = await computeRoute(origin, destination, apiKey, { timeoutMs: REQUEST_TIMEOUT_MS, travelMode: 'DRIVE' });
+    }
     if (!route || !Number.isFinite(route.distanceMeters)) {
         logger.warn('[delivery-distance] no route from Routes API; using scaled straight-line distance');
         return null;
@@ -96,7 +100,7 @@ const fetchRoadDistanceKm = async (origin, destination) => {
  * @param {{lat:number,lng:number}} destination  customer
  * @returns {Promise<{km:number, source:string}>}
  */
-export const resolveDeliveryDistanceKm = async (origin, destination) => {
+export const resolveDeliveryDistanceKm = async (origin, destination, { travelMode = 'DRIVE' } = {}) => {
     if (!isPoint(origin) || !isPoint(destination)) {
         return { km: 0, source: 'unknown' };
     }
@@ -107,11 +111,11 @@ export const resolveDeliveryDistanceKm = async (origin, destination) => {
         return { km: round2(straightKm), source: 'straight_line' };
     }
 
-    const key = cacheKey(origin, destination);
+    const key = cacheKey(origin, destination, travelMode);
     const cached = readCache(key);
     if (cached) return cached;
 
-    const roadKm = await fetchRoadDistanceKm(origin, destination);
+    const roadKm = await fetchRoadDistanceKm(origin, destination, travelMode);
 
     const result = roadKm !== null
         ? { km: round2(roadKm), source: 'road' }

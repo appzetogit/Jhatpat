@@ -588,6 +588,13 @@ const normalizeVehicleKeys = (vehicles = []) => {
   return [...new Set(keys.map(normalizeVehicleKey).filter(Boolean))];
 };
 
+// A bike is priced on the route a bike takes (Google's TWO_WHEELER mode), the same
+// distance Google Maps shows a rider; every other vehicle on the car route.
+const isTwoWheelerVehicle = (vehicle) => /(bike|scooter|motorcycle|motorbike)/i.test(
+  [vehicle?.name, vehicle?.vehicle_type, vehicle?.icon_types].filter(Boolean).join(' '),
+);
+const travelModeForVehicle = (vehicle) => (isTwoWheelerVehicle(vehicle) ? 'TWO_WHEELER' : 'DRIVE');
+
 const normalizeBidStepAmount = (value) => {
   const amount = Number(value);
   return Number.isFinite(amount) && amount > 0 ? Math.round(amount) : DEFAULT_BID_STEP_AMOUNT;
@@ -987,10 +994,13 @@ export const quoteRideFares = async ({
   const dropPoint = normalizePoint(dropCoords, 'dropCoords');
   const surgeZone = await findSurgeZoneForPickup({ pickupPoint, serviceLocationId, transportType });
   const surgeSlots = await loadZoneSurgeSlots(surgeZone?._id);
-  // Measured exactly as createRideRecord measures it.
-  const trip = await measureTripRoad({ pickup: pickupPoint, drop: dropPoint, stops });
-  const distanceMeters = trip ? trip.distanceMeters : 0;
-  const durationMinutes = trip ? trip.durationMinutes : 0;
+  // Measured exactly as createRideRecord measures it: once per travel mode, so a
+  // bike and a car on the same trip are each priced on their own route.
+  const tripByMode = new Map();
+  const tripFor = (mode) => {
+    if (!tripByMode.has(mode)) tripByMode.set(mode, measureTripRoad({ pickup: pickupPoint, drop: dropPoint, stops, travelMode: mode }));
+    return tripByMode.get(mode);
+  };
 
   const ids = [...new Set(
     (Array.isArray(vehicleTypeIds) ? vehicleTypeIds : [vehicleTypeIds])
@@ -998,7 +1008,15 @@ export const quoteRideFares = async ({
       .filter((id) => mongoose.Types.ObjectId.isValid(id)),
   )].slice(0, 20);
 
+  const quotedVehicles = ids.length
+    ? await Vehicle.find({ _id: { $in: ids } }).select('name vehicle_type icon_types').lean()
+    : [];
+  const vehicleById = new Map(quotedVehicles.map((v) => [String(v._id), v]));
+
   return Promise.all(ids.map(async (vehicleTypeId) => {
+    const trip = await tripFor(travelModeForVehicle(vehicleById.get(vehicleTypeId)));
+    const distanceMeters = trip ? trip.distanceMeters : 0;
+    const durationMinutes = trip ? trip.durationMinutes : 0;
     const { pricingRule } = await getAllowedRidePaymentMethodsForPricing({
       serviceLocationId,
       zoneId: surgeZone?._id || null,
@@ -1137,9 +1155,6 @@ export const createRideRecord = async ({
     }
   }
 
-  const measuredTrip = await measureTripRoad({ pickup: pickupCoords, drop: dropCoords, stops });
-  const safeEstimatedDistanceMeters = measuredTrip ? measuredTrip.distanceMeters : 0;
-  const safeEstimatedDurationMinutes = measuredTrip ? measuredTrip.durationMinutes : 0;
   const clientFare = Number(fare);
 
   if (!Number.isFinite(clientFare) || clientFare < 0) {
@@ -1154,8 +1169,17 @@ export const createRideRecord = async ({
 
   const primaryVehicleTypeId = dispatchVehicleTypeIds[0] || null;
   const primaryVehicle = primaryVehicleTypeId
-    ? await Vehicle.findById(primaryVehicleTypeId).select('icon map_icon image dispatch_type bid_step_amount bid_step_count bid_max_increase').lean()
+    ? await Vehicle.findById(primaryVehicleTypeId).select('name vehicle_type icon_types icon map_icon image dispatch_type bid_step_amount bid_step_count bid_max_increase').lean()
     : null;
+  // Measured after the vehicle is known: a bike is measured on the bike route.
+  const measuredTrip = await measureTripRoad({
+    pickup: pickupCoords,
+    drop: dropCoords,
+    stops,
+    travelMode: travelModeForVehicle(primaryVehicle),
+  });
+  const safeEstimatedDistanceMeters = measuredTrip ? measuredTrip.distanceMeters : 0;
+  const safeEstimatedDurationMinutes = measuredTrip ? measuredTrip.durationMinutes : 0;
   const resolvedVehicleIconUrl = String(
     vehicleIconUrl || primaryVehicle?.map_icon || primaryVehicle?.icon || primaryVehicle?.image || '',
   ).trim();

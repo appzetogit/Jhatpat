@@ -95,10 +95,13 @@ export function measureTrip({ pickup, drop, stops = [] } = {}) {
  * straight line scaled by the resolver's road factor — an estimate, never a
  * bare crow-flies figure.
  *
+ * `travelMode` is DRIVE for cars and TWO_WHEELER for bikes, so a bike is priced on
+ * the route a bike takes (the same one Google Maps shows for a two-wheeler).
+ *
  * Returns the same shape as [measureTrip] plus `source`, so callers that only
  * read distanceMeters need no change.
  */
-export async function measureTripRoad({ pickup, drop, stops = [] } = {}) {
+export async function measureTripRoad({ pickup, drop, stops = [], travelMode = 'DRIVE' } = {}) {
     const straight = measureTrip({ pickup, drop, stops });
     if (!straight) return null;
     if (TAXI_DISTANCE_SOURCE === 'straight') {
@@ -113,7 +116,7 @@ export async function measureTripRoad({ pickup, drop, stops = [] } = {}) {
     let source = 'road';
     for (let i = 1; i < points.length; i += 1) {
         try {
-            const leg = await resolveDeliveryDistanceKm(points[i - 1], points[i]);
+            const leg = await resolveDeliveryDistanceKm(points[i - 1], points[i], { travelMode });
             const km = Number(leg?.km);
             if (Number.isFinite(km) && km > 0) {
                 meters += km * 1000;
