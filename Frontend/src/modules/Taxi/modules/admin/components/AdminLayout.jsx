@@ -32,6 +32,7 @@ import {
   Package,
   PlusCircle,
   Search,
+  X,
   Settings,
   Settings2,
   Share2,
@@ -865,6 +866,12 @@ const AdminLayout = () => {
   );
   const pageTitle = resolvePageTitle(location.pathname, sidebarSections, appName);
   const searchEntries = useMemo(() => flattenSearchEntries(flattenItems(sidebarSections)), [sidebarSections]);
+  const [menuQuery, setMenuQuery] = useState('');
+  const menuMatches = useMemo(() => {
+    const q = menuQuery.trim().toLowerCase();
+    if (!q) return [];
+    return searchEntries.filter((entry) => entry.keywords.includes(q));
+  }, [menuQuery, searchEntries]);
   const filteredSearchEntries = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
     if (!query) {
@@ -1270,8 +1277,62 @@ const AdminLayout = () => {
             )}
           </div>
 
+          {!isCollapsed && (
+            <div className="relative shrink-0 px-4 pb-3">
+              <Search className="pointer-events-none absolute left-7 top-1/2 h-4 w-4 -translate-y-[calc(50%+6px)] text-[var(--sb-ink-faint)]" />
+              <input
+                type="text"
+                value={menuQuery}
+                onChange={(e) => setMenuQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setMenuQuery('');
+                  if (e.key === 'Enter' && menuMatches[0]) { navigate(menuMatches[0].path); setMenuQuery(''); }
+                }}
+                placeholder="Search Menu..."
+                aria-label="Search menu"
+                className="w-full rounded-lg border border-[var(--sb-border)] bg-[var(--sb-surface-raised)] py-2 pl-9 pr-9 text-sm text-[var(--sb-ink)] placeholder:text-[var(--sb-ink-faint)] focus:border-[var(--sb-ink-faint)] focus:outline-none"
+              />
+              {menuQuery && (
+                <button
+                  type="button"
+                  onClick={() => setMenuQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-7 top-1/2 -translate-y-[calc(50%+6px)] text-[var(--sb-ink-faint)] hover:text-[var(--sb-ink)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          )}
+
           <nav className="no-scrollbar mt-0 flex-1 space-y-8 overflow-y-auto px-4 pb-12 scroll-smooth">
-            {sidebarSections.map((section) => (
+            {!isCollapsed && menuQuery.trim() ? (
+              menuMatches.length === 0 ? (
+                <div className="px-3 py-10">
+                  <p className="text-sm font-medium text-[var(--sb-ink-soft)]">No menu items found</p>
+                  <p className="mt-1 text-sm text-[var(--sb-ink-faint)]">Try a different search term</p>
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  {menuMatches.map((entry) => (
+                    <NavLink
+                      key={entry.path}
+                      to={entry.path}
+                      onClick={() => setMenuQuery('')}
+                      className={({ isActive }) => cn(
+                        'block rounded-xl px-4 py-2.5 transition-colors',
+                        isActive
+                          ? 'bg-[var(--sb-active-bg)] text-[var(--sb-active-ink)]'
+                          : 'text-[var(--sb-ink-soft)] hover:bg-[var(--sb-hover)] hover:text-[var(--sb-ink)]',
+                      )}
+                    >
+                      <span className="block text-[14px] font-bold tracking-tight">{entry.label}</span>
+                      {entry.trail.length > 0 && <span className="block text-[11px] opacity-70">{entry.trail.join(' › ')}</span>}
+                    </NavLink>
+                  ))}
+                </div>
+              )
+            ) : sidebarSections.map((section) => (
               <div key={section.title} className="space-y-1">
                 {!isCollapsed && (
                   <div className="px-4 mb-4 flex items-center gap-2">
