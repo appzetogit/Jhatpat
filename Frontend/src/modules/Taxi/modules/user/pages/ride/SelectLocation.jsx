@@ -6,6 +6,8 @@ import { GoogleMap, MarkerF } from '@react-google-maps/api';
 import { useAppGoogleMapsLoader, INDIA_CENTER, HAS_VALID_GOOGLE_MAPS_KEY } from '../../../admin/utils/googleMaps';
 import api from '../../../../shared/api/axiosInstance';
 import { getSavedLocation, getSavedLocationCoords, saveLocation } from '../../services/locationStore';
+import { newMapsAvailable, AutocompleteAdapter, PlacesAdapter } from '../../../../shared/utils/googleMapsNew';
+import { getAccurateCurrentPosition } from '../../../../shared/utils/accurateLocation';
 
 const DEFAULT_COORDS = [75.8577, 22.7196];
 const sanitizeLocationInput = (value) => String(value || '').replace(/^\s+/g, '').replace(/\s{2,}/g, ' ');
@@ -240,12 +242,12 @@ const SelectLocation = () => {
   }, [serviceLocationId]);
 
   useEffect(() => {
-    if (!isLoaded || !window.google?.maps?.places?.AutocompleteService) {
+    if (!isLoaded || !newMapsAvailable()) {
       return;
     }
 
-    autocompleteServiceRef.current = autocompleteServiceRef.current || new window.google.maps.places.AutocompleteService();
-    placesServiceRef.current = placesServiceRef.current || new window.google.maps.places.PlacesService(document.createElement('div'));
+    autocompleteServiceRef.current = autocompleteServiceRef.current || new AutocompleteAdapter();
+    placesServiceRef.current = placesServiceRef.current || new PlacesAdapter();
     autocompleteSessionTokenRef.current = autocompleteSessionTokenRef.current
       || new window.google.maps.places.AutocompleteSessionToken();
   }, [isLoaded]);
@@ -272,12 +274,12 @@ const SelectLocation = () => {
   };
 
   const getPlacesService = () => {
-    if (!window.google?.maps?.places?.PlacesService) {
+    if (!newMapsAvailable()) {
       return null;
     }
 
     if (!placesServiceRef.current) {
-      placesServiceRef.current = new window.google.maps.places.PlacesService(document.createElement('div'));
+      placesServiceRef.current = new PlacesAdapter();
     }
 
     return placesServiceRef.current;
@@ -582,7 +584,7 @@ const SelectLocation = () => {
   const handleUseCurrentLocation = () => {
     if (!navigator.geolocation) return;
     setIsLocating(true);
-    navigator.geolocation.getCurrentPosition(
+    getAccurateCurrentPosition(
       (pos) => {
         setIsLocating(false);
         const newCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
@@ -684,7 +686,7 @@ const SelectLocation = () => {
   const handleUseCurrentLocationResult = () => {
     if (!navigator.geolocation) return;
     setIsLocating(true);
-    navigator.geolocation.getCurrentPosition(
+    getAccurateCurrentPosition(
       (pos) => {
         setIsLocating(false);
         const { latitude, longitude } = pos.coords;

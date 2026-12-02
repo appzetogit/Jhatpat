@@ -14,6 +14,7 @@ import { BACKEND_ORIGIN } from '../../../../shared/api/runtimeConfig';
 import toast from 'react-hot-toast';
 import FloatingSOS from '../safety/FloatingSOS';
 import SafetyToolkit from '../safety/SafetyToolkit';
+import { newMapsAvailable, DirectionsAdapter } from '../../../../shared/utils/googleMapsNew';
 
 const MAP_CONTAINER_STYLE = { width: '100%', height: '100%' };
 const DEFAULT_CENTER = { lat: 22.7196, lng: 75.8577 };
@@ -1055,7 +1056,7 @@ const RideTracking = () => {
       return;
     }
 
-    if (!isLoaded || !window.google?.maps?.DirectionsService) {
+    if (!isLoaded || !newMapsAvailable()) {
       setRoutePath([driverPosition, activeDestination]);
       setRouteError('');
       return;
@@ -1068,7 +1069,7 @@ const RideTracking = () => {
     }
 
     let active = true;
-    const directionsService = new window.google.maps.DirectionsService();
+    const directionsService = new DirectionsAdapter();
 
     directionsService.route(
       {

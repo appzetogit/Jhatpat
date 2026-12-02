@@ -4,6 +4,7 @@ import { LoaderCircle, Navigation } from 'lucide-react';
 import { GoogleMap } from '@react-google-maps/api';
 import { HAS_VALID_GOOGLE_MAPS_KEY, useAppGoogleMapsLoader } from '../../admin/utils/googleMaps';
 import { getSavedLocation, saveLocation } from '../services/locationStore';
+import { getAccurateCurrentPosition } from '../../../shared/utils/accurateLocation';
 const DEFAULT_CENTER = { lat: 17.385, lon: 78.4867 };
 const DEFAULT_ZOOM = 16;
 const MAP_CONTAINER_STYLE = { width: '100%', height: '100%' };
@@ -70,7 +71,7 @@ const LocationMapSection = () => {
     }
 
     setStatus('loading');
-    navigator.geolocation.getCurrentPosition(
+    getAccurateCurrentPosition(
       (position) => {
         const next = {
           lat: position.coords.latitude,

@@ -32,6 +32,7 @@ import carIcon from '../../../../assets/icons/car.png';
 import bikeIcon from '../../../../assets/icons/bike.png';
 import autoIcon from '../../../../assets/icons/auto.png';
 import deliveryIcon from '../../../../assets/icons/Delivery.png';
+import { newMapsAvailable, DirectionsAdapter } from '../../../../shared/utils/googleMapsNew';
 
 const MAP_CONTAINER_STYLE = { width: '100%', height: '100%' };
 const DEFAULT_CENTER = { lat: 22.7196, lng: 75.8577 };
@@ -612,7 +613,7 @@ const ParcelTracking = () => {
 
   // Route Path Update
   useEffect(() => {
-    if (!isLoaded || !window.google?.maps?.DirectionsService) {
+    if (!isLoaded || !newMapsAvailable()) {
       setRoutePath(arePositionsNearlyEqual(driverPosition, activeDestination) ? [driverPosition] : [driverPosition, activeDestination]);
       return;
     }
@@ -623,7 +624,7 @@ const ParcelTracking = () => {
     }
 
     let active = true;
-    const directionsService = new window.google.maps.DirectionsService();
+    const directionsService = new DirectionsAdapter();
     directionsService.route({
       origin: driverPosition,
       destination: activeDestination,

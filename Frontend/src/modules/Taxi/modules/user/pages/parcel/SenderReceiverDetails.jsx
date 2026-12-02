@@ -21,6 +21,8 @@ import { GoogleMap } from '@react-google-maps/api';
 import { HAS_VALID_GOOGLE_MAPS_KEY, useAppGoogleMapsLoader } from '../../../admin/utils/googleMaps';
 import { userAuthService } from '../../services/authService';
 import api from '../../../../shared/api/axiosInstance';
+import { newMapsAvailable, AutocompleteAdapter } from '../../../../shared/utils/googleMapsNew';
+import { getAccurateCurrentPosition } from '../../../../shared/utils/accurateLocation';
 
 const Motion = motion;
 const PHONE_REGEX = /^[6-9]\d{9}$/;
@@ -288,7 +290,7 @@ const MapPickerSheet = ({ open, title, confirmLabel, value, initialCoords, onClo
     }
 
     setIsLocating(true);
-    navigator.geolocation.getCurrentPosition(
+    getAccurateCurrentPosition(
       (position) => {
         const next = {
           lat: position.coords.latitude,
@@ -871,7 +873,7 @@ const SenderReceiverDetails = () => {
     }
 
     setIsLocatingPickup(true);
-    navigator.geolocation.getCurrentPosition(
+    getAccurateCurrentPosition(
       async (position) => {
         const next = { lat: position.coords.latitude, lng: position.coords.longitude };
         const coords = latLngToCoordPair(next);
@@ -949,7 +951,7 @@ const SenderReceiverDetails = () => {
       return () => clearTimeout(dropGeocodeTimerRef.current);
     }
 
-    if (trimmedDrop.length < 3 || !window.google?.maps?.places?.AutocompleteService) {
+    if (trimmedDrop.length < 3 || !newMapsAvailable()) {
       setGoogleDropSuggestions([]);
       setIsFetchingDropSuggestions(false);
       return () => clearTimeout(dropGeocodeTimerRef.current);
@@ -966,7 +968,7 @@ const SenderReceiverDetails = () => {
     let active = true;
     dropSuggestionTimerRef.current = setTimeout(() => {
       if (!autocompleteServiceRef.current) {
-        autocompleteServiceRef.current = new window.google.maps.places.AutocompleteService();
+        autocompleteServiceRef.current = new AutocompleteAdapter();
       }
       if (!autocompleteSessionTokenRef.current && window.google?.maps?.places?.AutocompleteSessionToken) {
         autocompleteSessionTokenRef.current = new window.google.maps.places.AutocompleteSessionToken();

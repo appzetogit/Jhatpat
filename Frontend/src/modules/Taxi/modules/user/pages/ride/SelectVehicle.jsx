@@ -9,6 +9,7 @@ import { userService } from '../../services/userService';
 import { userAuthService } from '../../services/authService';
 import { useSettings } from '../../../../shared/context/SettingsContext';
 import { useAuthStore } from '../../../../../../core/auth/auth.store';
+import { newMapsAvailable, DirectionsAdapter } from '../../../../shared/utils/googleMapsNew';
 // Static icons removed, depending entirely on admin
 
 const MAP_CONTAINER_STYLE = { width: '100%', height: '100%' };
@@ -173,14 +174,14 @@ const VehicleMapPreview = React.memo(({ center, dropPosition, stops = [], driver
   );
 
   useEffect(() => {
-    if (!isLoaded || !dropPosition || !window.google?.maps?.DirectionsService) {
+    if (!isLoaded || !dropPosition || !newMapsAvailable()) {
       setRoutePath([]);
       setRouteError('');
       return;
     }
 
     let active = true;
-    const directionsService = new window.google.maps.DirectionsService();
+    const directionsService = new DirectionsAdapter();
 
     directionsService.route(
       {
@@ -1199,14 +1200,14 @@ const SelectVehicle = () => {
       return;
     }
 
-    if (!isMapLoaded || !window.google?.maps?.DirectionsService) {
+    if (!isMapLoaded || !newMapsAvailable()) {
       setIsResolvingTripMetrics(true);
       return;
     }
 
     let active = true;
     setIsResolvingTripMetrics(true);
-    const directionsService = new window.google.maps.DirectionsService();
+    const directionsService = new DirectionsAdapter();
 
     directionsService.route(
       {
