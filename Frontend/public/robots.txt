@@ -1,2 +1,5 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://jhatpattaxi.com/sitemap.xml
+
