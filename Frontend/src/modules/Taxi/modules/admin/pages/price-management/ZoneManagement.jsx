@@ -66,6 +66,9 @@ const ZoneManagement = ({ mode: initialMode = "list" }) => {
   const [countryBoundaryPaths, setCountryBoundaryPaths] = useState([]);
   const [boundaryLoading, setBoundaryLoading] = useState(false);
   const mapRef = useRef(null);
+  // The map mounts after the zone has loaded (and after the view transition), so
+  // drawing waits for it instead of assuming it is already there.
+  const [mapReady, setMapReady] = useState(false);
   const polygonRef = useRef(null);
   const polygonListenersRef = useRef([]);
   const circleRef = useRef(null);
@@ -807,7 +810,9 @@ const ZoneManagement = ({ mode: initialMode = "list" }) => {
         const nextPaths = normalizeBoundaryRings(feature?.geojson);
         if (!cancelled) {
           setCountryBoundaryPaths(nextPaths);
-          if (nextPaths.length > 0) fitMapToPaths(nextPaths);
+          // Only for a new zone: zooming to the whole country would hide the
+          // zone being edited.
+          if (nextPaths.length > 0 && !editingId && !polygonRef.current) fitMapToPaths(nextPaths);
         }
       } catch (error) {
         if (!cancelled) setCountryBoundaryPaths([]);
@@ -820,18 +825,22 @@ const ZoneManagement = ({ mode: initialMode = "list" }) => {
   }, [selectedCountry, view]);
 
   useEffect(() => {
-    if (editingId && boundaryMode === 'polygon' && polygonCoords.length >= 3 && mapRef.current && window.google && !initialDrawDoneRef.current) {
-      initialDrawDoneRef.current = true;
-      setTimeout(() => {
-        if (mapRef.current && window.google) {
-          isDrawingRef.current = false;
-          setIsDrawing(false);
-          mapRef.current.setOptions({ draggableCursor: null });
-          drawExistingPolygon(window.google, mapRef.current, polygonCoords);
-        }
-      }, 500);
-    }
-  }, [editingId, boundaryMode, polygonCoords.length, isLoaded]);
+    if (!mapReady || !mapRef.current || !window.google) return;
+    if (!editingId || boundaryMode !== 'polygon' || polygonCoords.length < 3) return;
+    if (initialDrawDoneRef.current || isDrawingRef.current) return;
+    initialDrawDoneRef.current = true;
+    drawExistingPolygon(window.google, mapRef.current, polygonCoords);
+  }, [mapReady, editingId, boundaryMode, polygonCoords]);
+
+  // A circle zone has its shape rendered already; only bring it into view.
+  useEffect(() => {
+    if (!mapReady || !mapRef.current || !window.google) return;
+    if (!editingId || boundaryMode !== 'circle' || !circleCenter || !(Number(circleRadiusMeters) > 0)) return;
+    if (initialDrawDoneRef.current) return;
+    initialDrawDoneRef.current = true;
+    const bounds = new window.google.maps.Circle({ center: circleCenter, radius: Number(circleRadiusMeters) }).getBounds();
+    if (bounds) mapRef.current.fitBounds(bounds);
+  }, [mapReady, editingId, boundaryMode, circleCenter, circleRadiusMeters]);
 
   return (
     <div className="min-h-screen bg-gray-50 p-6 lg:p-8 animate-in fade-in duration-500">
@@ -1344,9 +1353,20 @@ const ZoneManagement = ({ mode: initialMode = "list" }) => {
                            }}
                            onLoad={m => {
                              mapRef.current = m;
+                             setMapReady(true);
                              window.google.maps.event.addListener(m, 'click', (event) => {
                                handleMapClick(event);
                              });
+                           }}
+                           onUnmount={() => {
+                             // The overlays belong to this map; a new one draws them again.
+                             polygonRef.current?.setMap(null);
+                             polygonRef.current = null;
+                             pathMarkersRef.current?.forEach((marker) => marker.setMap(null));
+                             pathMarkersRef.current = [];
+                             mapRef.current = null;
+                             initialDrawDoneRef.current = false;
+                             setMapReady(false);
                            }}
                            options={{
                               mapTypeId: 'roadmap',
