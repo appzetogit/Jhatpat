@@ -2,7 +2,7 @@ import api from "../../../shared/api/axiosInstance";
 import { BACKEND_ORIGIN } from "../../../shared/api/runtimeConfig";
 
 const STORAGE_KEY = "driverRegistrationSession";
-const DRIVER_AUTH_KEYS = ["token", "driverToken", "driverInfo", "role", "driverRole", "chatRole"];
+const DRIVER_AUTH_KEYS = ["token", "driverToken", "driverRefreshToken", "driverInfo", "role", "driverRole", "chatRole"];
 const readSessionValue = (key) => {
   try {
     return sessionStorage.getItem(key) || "";
@@ -54,7 +54,7 @@ export const clearDriverAuthState = () => {
   });
 };
 
-export const persistDriverAuthSession = ({ token = "", role = "driver" } = {}) => {
+export const persistDriverAuthSession = ({ token = "", refreshToken = "", role = "driver" } = {}) => {
   const normalizedRole = String(role || "driver").toLowerCase();
 
   if (token) {
@@ -62,6 +62,10 @@ export const persistDriverAuthSession = ({ token = "", role = "driver" } = {}) =
     writeSessionValue("driverToken", token);
     localStorage.setItem("token", token);
     localStorage.setItem("driverToken", token);
+  }
+  if (refreshToken) {
+    writeSessionValue("driverRefreshToken", refreshToken);
+    localStorage.setItem("driverRefreshToken", refreshToken);
   }
 
   writeSessionValue("role", normalizedRole);
@@ -296,3 +300,19 @@ export const getDriverIncentives = () =>
 
 export const claimDriverIncentiveReward = (payload) =>
   api.post("/drivers/incentives/claim", payload, withDriverAuth());
+
+export const getDriverSelfieStatus = () =>
+  api.get("/drivers/selfie-verification/status", withDriverAuth());
+
+export const uploadDriverSelfie = (file) => {
+  const formData = new FormData();
+  formData.append("selfie", file);
+  const auth = withDriverAuth();
+  return api.post("/drivers/selfie-verification", formData, {
+    ...auth,
+    headers: {
+      ...(auth.headers || {}),
+      "Content-Type": "multipart/form-data",
+    },
+  });
+};

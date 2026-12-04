@@ -14,6 +14,7 @@ import { Zone } from '../driver/models/Zone.js';
 import { WalletTransaction } from '../driver/models/WalletTransaction.js';
 import { incrementDriverTodaySummaryForCompletedRide } from '../driver/services/driverTodaySummaryService.js';
 import { applyDriverWalletAdjustment, ensureDriverWalletCanAcceptRide, settleCompletedRideWallet } from '../driver/services/walletService.js';
+import { recordCompletedOrderForSelfie } from '../driver/services/driverSelfieService.js';
 import { releaseDriverAssignment } from '../driver/services/driverAssignmentService.js';
 import { Delivery } from '../user/models/Delivery.js';
 import { RideBid } from '../user/models/RideBid.js';
@@ -1101,6 +1102,16 @@ const syncDeliveryWithRide = async (ride) => {
   const delivery = await Delivery.create(payload);
   ride.deliveryId = delivery._id;
   await ride.save();
+
+  await Driver.updateOne(
+    { _id: driverId },
+    {
+      $set: {
+        location: toPoint(normalizedCoords, 'coordinates'),
+        locationUpdatedAt: new Date(),
+      },
+    },
+  ).catch(() => {});
   return delivery;
 };
 
@@ -2281,6 +2292,16 @@ export const updateRideLifecycle = async ({ rideId, driverId, nextStatus, paymen
   }
 
   await ride.save();
+
+  await Driver.updateOne(
+    { _id: driverId },
+    {
+      $set: {
+        location: toPoint(normalizedCoords, 'coordinates'),
+        locationUpdatedAt: new Date(),
+      },
+    },
+  ).catch(() => {});
   await syncDeliveryWithRide(ride);
 
   let walletUpdate = null;
@@ -2288,11 +2309,15 @@ export const updateRideLifecycle = async ({ rideId, driverId, nextStatus, paymen
   if (nextStatus === RIDE_LIVE_STATUS.COMPLETED) {
     await Promise.all([
       User.findByIdAndUpdate(ride.userId, { currentRideId: null }),
-      Driver.findByIdAndUpdate(driverId, { isOnRide: false }),
+      Driver.findByIdAndUpdate(driverId, { isOnRide: false, locationUpdatedAt: new Date() }),
       // Release the cross-service busy-lock. Safe no-op if this driver's lock points elsewhere
       // (it only clears when activeAssignment.id === this ride) or when the flag is off.
       releaseDriverAssignment(driverId, ride._id),
     ]);
+
+    recordCompletedOrderForSelfie(driverId).catch((error) => {
+      logger.warn(`[selfie] Failed to increment order count for driver=${driverId}: ${error.message}`);
+    });
 
     if (String(ride.paymentMethod || 'cash').trim().toLowerCase() === 'cash') {
       await markUserCancellationDuesAsRecovered(ride.userId, ride._id);
@@ -2368,6 +2393,16 @@ export const appendRideMessage = async ({ rideId, role, senderId, message }) => 
 
   await ride.save();
 
+  await Driver.updateOne(
+    { _id: driverId },
+    {
+      $set: {
+        location: toPoint(normalizedCoords, 'coordinates'),
+        locationUpdatedAt: new Date(),
+      },
+    },
+  ).catch(() => {});
+
   const latestMessage = ride.messages[ride.messages.length - 1];
 
   return {
@@ -2397,6 +2432,16 @@ export const updateRideDriverLocation = async ({ rideId, driverId, coordinates, 
   };
 
   await ride.save();
+
+  await Driver.updateOne(
+    { _id: driverId },
+    {
+      $set: {
+        location: toPoint(normalizedCoords, 'coordinates'),
+        locationUpdatedAt: new Date(),
+      },
+    },
+  ).catch(() => {});
 
   return {
     rideId: String(ride._id),

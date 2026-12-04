@@ -147,6 +147,9 @@ const VerifyOTP = () => {
       if (payload.exists) {
         localStorage.setItem('token', payload.token || '');
         localStorage.setItem('userToken', payload.token || '');
+        if (payload.refreshToken) {
+          localStorage.setItem('userRefreshToken', payload.refreshToken);
+        }
         localStorage.setItem('role', 'user');
         localStorage.setItem('userInfo', JSON.stringify(payload.user || {}));
         syncPushTokens();

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { asyncHandler } from "../../../../utils/asyncHandler.js";
 import { authenticate } from "../../middlewares/authMiddleware.js";
+import { upload } from "../../../../middleware/upload.js";
 import { getCurrentDriverIncentiveController } from "../../../../core/incentives/controllers/incentiveController.js";
 import {
   addDriverEmergencyContact,
@@ -46,6 +47,8 @@ import {
   verifyOnboardingOtp,
   verifyDriverLoginOtpRequest,
   updateCurrentDriverDocument,
+  getMySelfieStatus,
+  uploadMySelfie,
 } from "../controllers/driverController.js";
 import { triggerDriverSosAlert } from '../../safety/controllers/safetyController.js';
 
@@ -228,4 +231,15 @@ driverRouter.patch(
   "/offline",
   authenticate(["driver"]),
   asyncHandler(goOffline),
+);
+driverRouter.get(
+  "/selfie-verification/status",
+  authenticate(["driver"]),
+  asyncHandler(getMySelfieStatus),
+);
+driverRouter.post(
+  "/selfie-verification",
+  authenticate(["driver"]),
+  upload.single("selfie"),
+  asyncHandler(uploadMySelfie),
 );

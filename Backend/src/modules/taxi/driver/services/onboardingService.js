@@ -15,6 +15,7 @@ import {
   listDriverVehicleFieldTemplates,
 } from '../../admin/services/adminService.js';
 import { hashPassword, signAccessToken } from './authService.js';
+import { issueTaxiTokens } from '../../services/tokenService.js';
 import { findZoneByPickup } from './locationService.js';
 import { sendOtpSms } from '../../services/smsService.js';
 import { consumeOtpQuota, otpRateLimitMessage, OTP_SERVICES } from '../../../../core/otp/otpRateLimit.service.js';
@@ -1009,11 +1010,14 @@ export const completeDriverOnboarding = async ({ registrationId, phone, document
   await session.save();
   await DriverRegistrationSession.deleteOne({ _id: session._id });
 
+  const { token, refreshToken } = await issueTaxiTokens({ sub: String(driver._id), role: 'driver' });
+
   return {
     message: 'Driver registration completed successfully',
     driver: publicDriverPayload(driver),
     documents: normalizedDocuments,
-    token: signAccessToken({ sub: String(driver._id), role: 'driver' }),
+    token,
+    refreshToken,
     session: publicSessionPayload(session),
   };
 };

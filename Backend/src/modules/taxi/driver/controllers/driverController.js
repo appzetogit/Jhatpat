@@ -21,6 +21,7 @@ import {
   hashPassword,
   signAccessToken,
 } from "../services/authService.js";
+import { issueTaxiTokens } from "../../services/tokenService.js";
 import { cancelScheduledRideByDriver, cancelActiveRideByDriver, emitToDriver } from "../../services/dispatchService.js";
 import { reconcileDriverAssignment } from "../services/driverAssignmentService.js";
 import { notifyLateAvailableDriver } from "../../services/dispatchService.js";
@@ -33,6 +34,7 @@ import {
   topUpDriverWallet,
   creditOnlineRideEarnings,
 } from "../services/walletService.js";
+import { getDriverSelfieStatus, submitDriverSelfie } from "../services/driverSelfieService.js";
 import {
   startDriverLoginOtp,
   verifyDriverLoginOtp,
@@ -806,12 +808,13 @@ export const registerDriver = async (req, res) => {
   // core/identity/driverCapabilities.service.js. Non-fatal.
   await ensureAllDriverCapabilities(driver);
 
-  const token = signAccessToken({ sub: String(driver._id), role: "driver" });
+  const { token, refreshToken } = await issueTaxiTokens({ sub: String(driver._id), role: "driver" });
 
   res.status(201).json({
     success: true,
     data: {
       token,
+      refreshToken,
       driver: {
         id: driver._id,
         name: driver.name,
@@ -846,12 +849,13 @@ export const loginDriver = async (req, res) => {
 
   await clearDriverActiveRideIfStale(driver);
 
-  const token = signAccessToken({ sub: String(driver._id), role: "driver" });
+  const { token, refreshToken } = await issueTaxiTokens({ sub: String(driver._id), role: "driver" });
 
   res.json({
     success: true,
     data: {
       token,
+      refreshToken,
       driver: {
         id: driver._id,
         name: driver.name,
@@ -981,6 +985,7 @@ export const goOnline = async (req, res) => {
       isOnline: true,
       zoneId: zone?._id || null,
       location: toPoint(coordinates, "location"),
+      locationUpdatedAt: new Date(),
       incentiveTracking: {
         ...trackingBeforeOnline,
         currentOnlineStartedAt: new Date(),
@@ -1028,8 +1033,11 @@ export const getCurrentDriver = async (req, res) => {
   }
 
   await clearDriverActiveRideIfStale(driver);
-  const vehicleIconUrl = await resolveVehicleMapIcon(driver.vehicleTypeId);
-  const todaySummary = await syncDriverTodaySummaryDocument(driver);
+  const [vehicleIconUrl, todaySummary, selfieStatus] = await Promise.all([
+    resolveVehicleMapIcon(driver.vehicleTypeId),
+    syncDriverTodaySummaryDocument(driver),
+    getDriverSelfieStatus(driver._id),
+  ]);
 
   res.json({
     success: true,
@@ -1059,6 +1067,12 @@ export const getCurrentDriver = async (req, res) => {
       deletionRequest: driver.deletionRequest || { status: "none" },
       isOnline: driver.isOnline,
       isOnRide: driver.isOnRide,
+      selfieVerificationRequired: selfieStatus.selfieVerificationRequired,
+      completedOrdersSinceLastSelfie: selfieStatus.completedOrdersSinceLastSelfie,
+      selfieOrderLimit: selfieStatus.orderLimit,
+      lastSelfieAt: selfieStatus.lastSelfieAt,
+      lastSelfieUrl: selfieStatus.lastSelfieUrl,
+      selfieStatus,
       // Driver unification: drives the All/Rides/Food work-mode toggle in the driver app.
       workMode: driver.workMode || 'all',
       serviceCapabilities: Array.isArray(driver.serviceCapabilities) && driver.serviceCapabilities.length
@@ -2856,5 +2870,25 @@ export const claimDriverIncentiveReward = async (req, res) => {
         periodKey: targetReward.periodKey,
       },
     },
+  });
+};
+
+export const getMySelfieStatus = async (req, res) => {
+  const data = await getDriverSelfieStatus(req.auth.sub);
+  res.json({
+    success: true,
+    data,
+  });
+};
+
+export const uploadMySelfie = async (req, res) => {
+  const data = await submitDriverSelfie({
+    driverId: req.auth.sub,
+    file: req.file,
+  });
+  res.json({
+    success: true,
+    message: 'Selfie verified successfully. You can now receive new ride and parcel requests.',
+    data,
   });
 };

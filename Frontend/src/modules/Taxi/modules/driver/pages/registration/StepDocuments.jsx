@@ -382,8 +382,9 @@ const StepDocuments = () => {
       const payload = unwrap(completeResponse);
 
       const token = payload?.token;
+      const refreshToken = payload?.refreshToken || '';
       if (token) {
-        persistDriverAuthSession({ token, role: 'driver' });
+        persistDriverAuthSession({ token, refreshToken, role: 'driver' });
       }
 
       saveDriverRegistrationSession({

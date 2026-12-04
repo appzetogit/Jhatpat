@@ -132,9 +132,10 @@ const OTPVerification = () => {
                 const payload = unwrap(response);
 
                 const token = payload?.token;
+                const refreshToken = payload?.refreshToken || '';
                 if (token) {
                     const normalizedRole = normalizeDriverRole(role);
-                    persistDriverAuthSession({ token, role: normalizedRole });
+                    persistDriverAuthSession({ token, refreshToken, role: normalizedRole });
                     syncPushTokens();
                 }
 

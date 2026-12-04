@@ -489,6 +489,25 @@ const driverSchema = new mongoose.Schema(
         default: null,
       },
     },
+    completedOrdersSinceLastSelfie: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    selfieVerificationRequired: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    lastSelfieAt: {
+      type: Date,
+      default: null,
+    },
+    lastSelfieUrl: {
+      type: String,
+      default: '',
+      trim: true,
+    },
   },
   { 
     collection: 'taxidrivers',

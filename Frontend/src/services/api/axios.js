@@ -243,16 +243,19 @@ function clearModuleAuth(module) {
   } catch (_) {}
 }
 
-let isRefreshing = false;
-let refreshSubscribers = [];
+const refreshingModules = new Set();
+const refreshSubscribersByModule = new Map();
 
-function subscribeToRefresh(cb) {
-  refreshSubscribers.push(cb);
+function subscribeToRefresh(module, cb) {
+  const list = refreshSubscribersByModule.get(module) || [];
+  list.push(cb);
+  refreshSubscribersByModule.set(module, list);
 }
 
 function onRefreshed(newToken, module) {
-  refreshSubscribers.forEach((cb) => cb(newToken, module));
-  refreshSubscribers = [];
+  const list = refreshSubscribersByModule.get(module) || [];
+  list.forEach((cb) => cb(newToken, module));
+  refreshSubscribersByModule.delete(module);
 }
 
 /** The server looked at the refresh token and said no: the session is over. */
@@ -354,9 +357,9 @@ apiClient.interceptors.response.use(
       return Promise.reject(err);
     }
 
-    if (isRefreshing) {
+    if (refreshingModules.has(module)) {
       return new Promise((resolve, reject) => {
-        subscribeToRefresh((newToken) => {
+        subscribeToRefresh(module, (newToken) => {
           if (newToken) {
             original.headers.Authorization = `Bearer ${newToken}`;
             resolve(apiClient(original));
@@ -368,7 +371,7 @@ apiClient.interceptors.response.use(
     }
 
     original._retry = true;
-    isRefreshing = true;
+    refreshingModules.add(module);
 
     try {
       // Use relative URL so this works both with an explicit baseURL and with a dev proxy.
@@ -379,6 +382,10 @@ apiClient.interceptors.response.use(
       if (newAccessToken) {
         try {
           localStorage.setItem(`${module}_accessToken`, newAccessToken);
+          if (module === "user") {
+            localStorage.setItem("userToken", newAccessToken);
+            localStorage.setItem("token", newAccessToken);
+          }
           // Dispatch a custom event specifically for the module that refreshed
           window.dispatchEvent(new CustomEvent("authRefreshed", { 
             detail: { module, token: newAccessToken } 
@@ -407,7 +414,7 @@ apiClient.interceptors.response.use(
       }
       return Promise.reject(err);
     } finally {
-      isRefreshing = false;
+      refreshingModules.delete(module);
     }
 
     onRefreshFailed(module);

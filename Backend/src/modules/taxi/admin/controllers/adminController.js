@@ -672,3 +672,20 @@ export const saveWebsite = asyncHandler(async (req, res) =>
 export const resetWebsite = asyncHandler(async (req, res) =>
   ok(res, await websiteService.resetWebsite(req.auth?.sub)),
 );
+
+export const getDriverSelfies = asyncHandler(async (req, res) => {
+  const { listDriverSelfiesForAdmin } = await import('../../driver/services/driverSelfieService.js');
+  const data = await listDriverSelfiesForAdmin(req.query);
+  return ok(res, data);
+});
+
+export const getDriverSelfieSettingsController = asyncHandler(async (_req, res) => {
+  const { getDriverSelfieSettings } = await import('../../driver/services/driverSelfieService.js');
+  return ok(res, await getDriverSelfieSettings());
+});
+
+export const updateDriverSelfieSettingsController = asyncHandler(async (req, res) => {
+  const { updateDriverSelfieSettings } = await import('../../driver/services/driverSelfieService.js');
+  const data = await updateDriverSelfieSettings(req.body || {});
+  return ok(res, data);
+});

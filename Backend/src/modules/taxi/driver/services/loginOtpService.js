@@ -4,6 +4,7 @@ import { env } from '../../../../config/env.js';
 import { Driver } from '../models/Driver.js';
 import { DriverLoginSession } from '../models/DriverLoginSession.js';
 import { signAccessToken } from './authService.js';
+import { issueTaxiTokens } from '../../services/tokenService.js';
 import { rejectWrongOtp, resetOtpAttempts } from '../../services/otpAttempts.js';
 import { sendOtpSms } from '../../services/smsService.js';
 import { consumeOtpQuota, otpRateLimitMessage, OTP_SERVICES } from '../../../../core/otp/otpRateLimit.service.js';
@@ -239,9 +240,12 @@ export const verifyDriverLoginOtp = async ({ phone, otp }) => {
   await session.save();
   await DriverLoginSession.deleteOne({ _id: session._id });
 
+  const { token, refreshToken } = await issueTaxiTokens({ sub: String(account._id), role: normalizedRole });
+
   return {
     message: 'OTP verified successfully',
-    token: signAccessToken({ sub: String(account._id), role: normalizedRole }),
+    token,
+    refreshToken,
     driver: publicDriverPayload(account),
   };
 };

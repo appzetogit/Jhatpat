@@ -28,6 +28,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { GoogleMap, Marker } from '@react-google-maps/api';
 import toast from 'react-hot-toast';
 import LowBalanceModal from './LowBalanceModal';
+import DriverSelfieModal from '../components/DriverSelfieModal';
 
 
 import MapGrid from '@/assets/premium_grid_map.png';
@@ -465,6 +466,12 @@ const DriverHome = () => {
     const [serviceCapabilities, setServiceCapabilities] = useState([]);
     const [showRequest, setShowRequest] = useState(false);
     const [showLowBalanceModal, setShowLowBalanceModal] = useState(false);
+    const [selfieStatus, setSelfieStatus] = useState({
+        required: false,
+        completedCount: 0,
+        orderLimit: 3,
+    });
+    const [showSelfieModal, setShowSelfieModal] = useState(false);
     const [showCancelledTripModal, setShowCancelledTripModal] = useState(false);
     const [cancelledTripMessage, setCancelledTripMessage] = useState('');
 
@@ -798,6 +805,15 @@ const DriverHome = () => {
         if (driver?.wallet) {
             setWalletSummary(driver.wallet);
         }
+        const nextSelfieRequired = Boolean(driver?.selfieVerificationRequired);
+        setSelfieStatus({
+            required: nextSelfieRequired,
+            completedCount: Number(driver?.completedOrdersSinceLastSelfie || 0),
+            orderLimit: Number(driver?.selfieOrderLimit || 3),
+        });
+        if (nextSelfieRequired) {
+            setShowSelfieModal(true);
+        }
         setDriverDocuments(driver?.documents || {});
         setRouteBookingPreferences(writeRouteBookingPreferences(normalizeRouteBookingPreferences(driver?.routeBooking)));
         const nextVehicleApprovalPending = isDriverVehicleApprovalPending(driver);
@@ -838,6 +854,18 @@ const DriverHome = () => {
         setTodaySummary(normalizeTodaySummary(driver?.todaySummary));
         if (driver?.wallet) {
             setWalletSummary(driver.wallet);
+        }
+        if (typeof driver?.isOnline === 'boolean') {
+            setIsOnline(driver.isOnline);
+        }
+        const nextSelfieRequired = Boolean(driver?.selfieVerificationRequired);
+        setSelfieStatus({
+            required: nextSelfieRequired,
+            completedCount: Number(driver?.completedOrdersSinceLastSelfie || 0),
+            orderLimit: Number(driver?.selfieOrderLimit || 3),
+        });
+        if (nextSelfieRequired) {
+            setShowSelfieModal(true);
         }
 
         return driver;
@@ -1276,6 +1304,11 @@ const DriverHome = () => {
             const onSocketConnect = () => {
                 clearRecoveryBurst();
                 setSocketStatus('connected');
+                if (driverCoordsRef.current) {
+                    socketService.emit('locationUpdate', { coordinates: driverCoordsRef.current });
+                } else {
+                    socketService.emit('driver:heartbeat', {});
+                }
             };
             const onSocketDisconnect = () => {
                 setSocketStatus('offline');
@@ -1483,6 +1516,32 @@ const DriverHome = () => {
             socket.on('connect_error', onSocketConnectError);
             socket.io.on('reconnect_attempt', onSocketReconnectAttempt);
 
+            const onDriverStatusChanged = (payload = {}) => {
+                if (typeof payload?.isOnline === 'boolean') {
+                    setIsOnline(payload.isOnline);
+                }
+            };
+            const onSelfieRequired = (payload = {}) => {
+                setSelfieStatus({
+                    required: Boolean(payload?.selfieVerificationRequired ?? true),
+                    completedCount: Number(payload?.completedOrdersSinceLastSelfie || 0),
+                    orderLimit: Number(payload?.orderLimit || 3),
+                });
+                setShowSelfieModal(true);
+            };
+            const onSelfieVerified = (payload = {}) => {
+                setSelfieStatus({
+                    required: false,
+                    completedCount: 0,
+                    orderLimit: Number(payload?.orderLimit || 3),
+                });
+                setShowSelfieModal(false);
+            };
+
+            socketService.on('driver:status:changed', onDriverStatusChanged);
+            socketService.on('driver:selfie:required', onSelfieRequired);
+            socketService.on('driver:selfie:verified', onSelfieVerified);
+
             const locationInterval = setInterval(() => {
                 getCurrentCoords({ purpose: 'background' })
                     .then((coordinates) => {
@@ -1498,8 +1557,10 @@ const DriverHome = () => {
                         console.info('[driver-home] periodic locationUpdate emitted', coordinates);
                     })
                     .catch((error) => {
-                        console.warn('[driver-home] periodic location update skipped', error?.message || error);
-                        setStatusMessage(error.message || 'Could not update live location.');
+                        console.warn('[driver-home] periodic location update failed, sending heartbeat fallback', error?.message || error);
+                        socketService.emit('driver:heartbeat', {
+                            coordinates: driverCoordsRef.current || undefined,
+                        });
                     });
             }, 10000);
 
@@ -1512,6 +1573,9 @@ const DriverHome = () => {
                 socketService.off('rideBidSubmitted', onRideBidSubmitted);
                 socketService.off('rideBiddingUpdated', onRideBiddingUpdated);
                 socketService.off('driver:wallet:updated', onWalletUpdated);
+                socketService.off('driver:status:changed', onDriverStatusChanged);
+                socketService.off('driver:selfie:required', onSelfieRequired);
+                socketService.off('driver:selfie:verified', onSelfieVerified);
                 socket.off('connect', onSocketConnect);
                 socket.off('disconnect', onSocketDisconnect);
                 socket.off('connect_error', onSocketConnectError);
@@ -1671,6 +1735,40 @@ const DriverHome = () => {
                 belowMinimumBalance={walletAlertState.belowMinimumBalance}
                 cashLimitExceeded={walletAlertState.cashLimitExceeded}
             />
+
+            <DriverSelfieModal
+                isOpen={showSelfieModal && selfieStatus.required}
+                completedCount={selfieStatus.completedCount}
+                orderLimit={selfieStatus.orderLimit}
+                onClose={() => setShowSelfieModal(false)}
+                onVerified={() => {
+                    setSelfieStatus((prev) => ({ ...prev, required: false, completedCount: 0 }));
+                    setShowSelfieModal(false);
+                }}
+            />
+
+            {selfieStatus.required && !showSelfieModal && (
+                <div className="fixed top-3 left-3 right-3 z-[80] max-w-md mx-auto">
+                    <button
+                        type="button"
+                        onClick={() => setShowSelfieModal(true)}
+                        className="w-full rounded-2xl bg-amber-500 text-slate-950 px-4 py-3 shadow-lg flex items-center justify-between gap-3 text-left"
+                    >
+                        <div className="flex items-center gap-2.5">
+                            <Camera className="w-5 h-5 shrink-0" />
+                            <div>
+                                <p className="text-xs font-extrabold leading-tight">Selfie Verification Required</p>
+                                <p className="text-[11px] font-medium opacity-90">
+                                    Tap to upload live selfie &amp; resume ride/parcel orders
+                                </p>
+                            </div>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-full bg-slate-950 text-white text-[11px] font-bold shrink-0">
+                            Verify
+                        </span>
+                    </button>
+                </div>
+            )}
 
             {showCancelledTripModal && (
                 <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-6">

@@ -9,6 +9,7 @@ import { AdminBusinessSetting } from '../../admin/models/AdminBusinessSetting.js
 import { Notification } from '../../admin/promotions/models/Notification.js';
 import { Driver } from '../../driver/models/Driver.js';
 import { comparePassword, hashPassword, signAccessToken } from '../services/authService.js';
+import { issueTaxiTokens } from '../../services/tokenService.js';
 import { env } from '../../../../config/env.js';
 import { uploadDataUrlToCloudinary } from '../../../../utils/cloudinaryUpload.js';
 import { resolveConfiguredGatewayCredentials } from '../../services/paymentGatewayService.js';
@@ -257,10 +258,14 @@ const buildReactivatedUserPayload = async ({ req, name, phone, email, countryCod
   },
 });
 
-const createUserSession = (user) => ({
-  token: signAccessToken({ sub: String(user._id), role: 'user' }),
-  user: toUserPayload(user),
-});
+const createUserSession = async (user) => {
+  const { token, refreshToken } = await issueTaxiTokens({ sub: String(user._id), role: 'user' });
+  return {
+    token,
+    refreshToken,
+    user: toUserPayload(user),
+  };
+};
 
 const generateUserReferralCode = (user) => {
   const idPart = String(user?._id || '').slice(-6).toUpperCase();
@@ -420,7 +425,7 @@ export const registerUser = async (req, res) => {
 
   res.status(201).json({
     success: true,
-    data: createUserSession(user),
+    data: await createUserSession(user),
   });
 };
 
@@ -535,7 +540,7 @@ export const signupUser = async (req, res) => {
 
   res.status(201).json({
     success: true,
-    data: createUserSession(user),
+    data: await createUserSession(user),
   });
 };
 
@@ -569,7 +574,7 @@ export const loginUser = async (req, res) => {
 
   res.json({
     success: true,
-    data: createUserSession(user),
+    data: await createUserSession(user),
   });
 };
 

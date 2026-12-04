@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import IncomingRideRequest from '../pages/IncomingRideRequest';
+import DriverSelfieModal from './DriverSelfieModal';
 import api from '../../../shared/api/axiosInstance';
 import { socketService } from '../../../shared/api/socket';
 import { getLocalDriverToken } from '../services/registrationService';
@@ -104,6 +105,11 @@ const DriverRideRequestListener = () => {
     const acceptingRideIdRef = useRef('');
     const requestRef = useRef(null);
     const activeOnRoute = !ignoredRoutes.has(location.pathname);
+    const [selfiePrompt, setSelfiePrompt] = useState({
+        required: false,
+        completedCount: 0,
+        orderLimit: 3,
+    });
 
     useEffect(() => {
         const unlock = () => unlockRideRequestAlertSound();
@@ -278,20 +284,44 @@ const DriverRideRequestListener = () => {
             });
         };
 
+        const onSelfieRequired = (payload = {}) => {
+            setSelfiePrompt({
+                required: Boolean(payload?.selfieVerificationRequired ?? true),
+                completedCount: Number(payload?.completedOrdersSinceLastSelfie || 0),
+                orderLimit: Number(payload?.orderLimit || 3),
+            });
+        };
+        const onSelfieVerified = () => {
+            setSelfiePrompt((prev) => ({ ...prev, required: false, completedCount: 0 }));
+        };
+
+        const sendHeartbeat = () => {
+            getCurrentCoords().then((coords) => {
+                socketService.emit('driver:heartbeat', { coordinates: coords });
+            });
+        };
+        sendHeartbeat();
+        const heartbeatInterval = setInterval(sendHeartbeat, 30000);
+
         socketService.on('rideRequest', onRideRequest);
         socketService.on('rideRequestClosed', onRideRequestClosed);
         socketService.on('errorMessage', onSocketError);
         socketService.on('rideAccepted', openAcceptedRide);
         socketService.on('rideBidSubmitted', onRideBidSubmitted);
         socketService.on('rideBiddingUpdated', onRideBiddingUpdated);
+        socketService.on('driver:selfie:required', onSelfieRequired);
+        socketService.on('driver:selfie:verified', onSelfieVerified);
 
         return () => {
+            clearInterval(heartbeatInterval);
             socketService.off('rideRequest', onRideRequest);
             socketService.off('rideRequestClosed', onRideRequestClosed);
             socketService.off('errorMessage', onSocketError);
             socketService.off('rideAccepted', openAcceptedRide);
             socketService.off('rideBidSubmitted', onRideBidSubmitted);
             socketService.off('rideBiddingUpdated', onRideBiddingUpdated);
+            socketService.off('driver:selfie:required', onSelfieRequired);
+            socketService.off('driver:selfie:verified', onSelfieVerified);
         };
     }, [activeOnRoute, fetchActiveJob, navigate]);
 
@@ -322,14 +352,23 @@ const DriverRideRequestListener = () => {
     }, [acceptingRideId, currentRequest]);
 
     return (
-        <IncomingRideRequest
-            visible={activeOnRoute && Boolean(currentRequest)}
-            requestData={currentRequest}
-            isAccepting={Boolean(acceptingRideId)}
-            onAccept={handleAccept}
-            onDecline={handleDecline}
-            onSubmitBid={handleSubmitBid}
-        />
+        <>
+            <IncomingRideRequest
+                visible={activeOnRoute && Boolean(currentRequest)}
+                requestData={currentRequest}
+                isAccepting={Boolean(acceptingRideId)}
+                onAccept={handleAccept}
+                onDecline={handleDecline}
+                onSubmitBid={handleSubmitBid}
+            />
+            <DriverSelfieModal
+                isOpen={activeOnRoute && Boolean(selfiePrompt.required)}
+                completedCount={selfiePrompt.completedCount}
+                orderLimit={selfiePrompt.orderLimit}
+                onClose={() => setSelfiePrompt((prev) => ({ ...prev, required: false }))}
+                onVerified={() => setSelfiePrompt((prev) => ({ ...prev, required: false, completedCount: 0 }))}
+            />
+        </>
     );
 };
 

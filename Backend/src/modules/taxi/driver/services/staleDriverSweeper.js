@@ -1,5 +1,6 @@
 import { logger } from '../../../../utils/logger.js';
 import { Driver } from '../models/Driver.js';
+import { emitToDriver } from '../../services/dispatchService.js';
 
 /**
  * Takes a driver offline once isOnline and locationUpdatedAt have drifted too
@@ -24,14 +25,35 @@ const STALE_MS = Number(process.env.DRIVER_OFFLINE_STALE_MS) || 10 * 60 * 1000;
 const SWEEP_MS = 60 * 1000;
 
 export async function sweepStaleDrivers() {
+  const cutoff = new Date(Date.now() - STALE_MS);
+  const staleDrivers = await Driver.find({
+    isOnline: true,
+    isOnRide: false,
+    locationUpdatedAt: { $lt: cutoff },
+  })
+    .select('_id')
+    .lean();
+
+  if (!staleDrivers.length) return 0;
+
+  const ids = staleDrivers.map((d) => d._id);
   const result = await Driver.updateMany(
     {
+      _id: { $in: ids },
       isOnline: true,
       isOnRide: false,
-      locationUpdatedAt: { $lt: new Date(Date.now() - STALE_MS) },
+      locationUpdatedAt: { $lt: cutoff },
     },
     { $set: { isOnline: false, socketId: null } },
   );
+
+  for (const id of ids) {
+    emitToDriver(id, 'driver:status:changed', {
+      isOnline: false,
+      reason: 'stale_location',
+    });
+  }
+
   return result.modifiedCount || 0;
 }
 

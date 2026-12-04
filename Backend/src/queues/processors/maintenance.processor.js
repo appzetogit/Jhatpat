@@ -33,6 +33,16 @@ export const processMaintenanceJob = async (job) => {
         } catch (err) {
             logger.error(`[BullMQ:maintenance] taxi stale ride sweep failed: ${err.message}`);
         }
+
+        try {
+            const { cleanupExpiredDriverSelfies } = await import('../../modules/taxi/driver/services/driverSelfieService.js');
+            const cleanupRes = await cleanupExpiredDriverSelfies();
+            if (cleanupRes.deletedCount > 0) {
+                logger.info(`[BullMQ:maintenance] driver selfie cleanup: deleted ${cleanupRes.deletedCount} record(s), ${cleanupRes.filesDeleted} file(s)`);
+            }
+        } catch (err) {
+            logger.error(`[BullMQ:maintenance] driver selfie cleanup failed: ${err.message}`);
+        }
     }
 
     return { processed: true, type, jobId: job.id };

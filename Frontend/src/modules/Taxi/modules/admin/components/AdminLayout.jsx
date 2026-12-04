@@ -770,6 +770,7 @@ const AdminLayout = () => {
             subItems: [
               { label: 'Pending Drivers', path: '/taxi/admin/drivers/pending', permission: 'drivers.view' },
               { label: 'Approved Drivers', path: '/taxi/admin/drivers', permission: 'drivers.view' },
+              { label: 'Driver Selfie Verification', path: '/taxi/admin/drivers/selfies', permission: 'drivers.view' },
               {
                 label: 'Driver Wallet',
                 subItems: [

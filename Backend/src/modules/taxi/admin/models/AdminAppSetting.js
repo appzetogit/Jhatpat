@@ -12,6 +12,10 @@ const adminAppSettingSchema = new mongoose.Schema(
     tip_setting: { type: mongoose.Schema.Types.Mixed, default: {} },
     country: { type: mongoose.Schema.Types.Mixed, default: {} },
     onboarding_screens: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    driver_selfie_setting: {
+      type: mongoose.Schema.Types.Mixed,
+      default: { enabled: true, orderLimit: 3, retentionDays: 7 },
+    },
   },
   {
     timestamps: true,

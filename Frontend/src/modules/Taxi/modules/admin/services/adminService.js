@@ -258,4 +258,8 @@ export const adminService = {
   resetWebsite: () => api.post('/admin/website/reset'),
   getLandingPageSettings: () => api.get('/admin/landing-page/settings'),
   updateLandingPageSettings: (data) => api.patch('/admin/landing-page/settings', data),
+
+  getDriverSelfies: (params = {}) => api.get('/admin/driver-selfies', { params }),
+  getDriverSelfieSettings: () => api.get('/admin/driver-selfie-settings'),
+  updateDriverSelfieSettings: (data) => api.put('/admin/driver-selfie-settings', data),
 };

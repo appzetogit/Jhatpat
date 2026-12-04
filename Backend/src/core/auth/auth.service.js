@@ -258,7 +258,7 @@ export const verifyUserOtpAndLogin = async (
         token: refreshToken,
         expiresAt,
       }),
-      1500,
+      5000,
       "FoodRefreshToken.create",
     );
   } catch (err) {
@@ -1002,6 +1002,14 @@ export const refreshAccessToken = async (token) => {
     userId: payload.userId,
     role: payload.role,
   });
+
+  // Sliding-window extension so active sessions do not expire abruptly
+  const ttlMs = ms(config.jwtRefreshExpiresIn || "30d");
+  const nextExpiresAt = new Date(Date.now() + (Number.isFinite(ttlMs) && ttlMs > 0 ? ttlMs : 30 * 24 * 60 * 60 * 1000));
+  await FoodRefreshToken.updateOne(
+    { _id: stored._id },
+    { $set: { expiresAt: nextExpiresAt } },
+  ).catch(() => {});
 
   return { accessToken: newAccessToken, refreshToken: token };
 };

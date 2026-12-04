@@ -277,6 +277,87 @@ let refreshInFlight = null;
 // could not get through (restart, network). Only a refusal signs the admin out.
 let lastRefreshRejected = false;
 
+const readTaxiRefreshToken = (role) => {
+  const normalized = normalizeAuthRole(role);
+  try {
+    if (normalized === 'driver') {
+      return getSessionItem('driverRefreshToken') || localStorage.getItem('driverRefreshToken') || null;
+    }
+    if (normalized === 'user') {
+      return localStorage.getItem('userRefreshToken') || null;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+};
+
+const taxiRefreshInFlight = new Map();
+const taxiLastRefreshRejected = new Map();
+
+const refreshTaxiAccessToken = async (role) => {
+  const normalized = normalizeAuthRole(role);
+  const refreshToken = readTaxiRefreshToken(normalized);
+  if (!refreshToken) return null;
+
+  if (!taxiRefreshInFlight.has(normalized)) {
+    const origin = String(BACKEND_ORIGIN || '').replace(/\/+$/, '');
+    const url = `${origin}/api/v1/taxi/auth/refresh-token`;
+    const post = async () => {
+      let lastError;
+      for (const delay of [0, 2000, 4000, 8000]) {
+        if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+        try {
+          return await axios.post(url, { refreshToken }, { timeout: 10000 });
+        } catch (err) {
+          if ([400, 401, 403].includes(err?.response?.status)) {
+            taxiLastRefreshRejected.set(normalized, true);
+            throw err;
+          }
+          lastError = err;
+        }
+      }
+      throw lastError;
+    };
+
+    taxiLastRefreshRejected.set(normalized, false);
+    const promise = post()
+      .then((res) => {
+        const data = res?.data?.data || res?.data || {};
+        const token = data.token || null;
+        const nextRefreshToken = data.refreshToken || null;
+        if (token) {
+          try {
+            if (normalized === 'driver') {
+              try { sessionStorage.setItem('token', token); } catch {}
+              try { sessionStorage.setItem('driverToken', token); } catch {}
+              localStorage.setItem('token', token);
+              localStorage.setItem('driverToken', token);
+              if (nextRefreshToken) {
+                try { sessionStorage.setItem('driverRefreshToken', nextRefreshToken); } catch {}
+                localStorage.setItem('driverRefreshToken', nextRefreshToken);
+              }
+            } else if (normalized === 'user') {
+              localStorage.setItem('token', token);
+              localStorage.setItem('userToken', token);
+              if (nextRefreshToken) {
+                localStorage.setItem('userRefreshToken', nextRefreshToken);
+              }
+            }
+          } catch {}
+        }
+        return token;
+      })
+      .catch(() => null)
+      .finally(() => {
+        taxiRefreshInFlight.delete(normalized);
+      });
+    taxiRefreshInFlight.set(normalized, promise);
+  }
+
+  return taxiRefreshInFlight.get(normalized);
+};
+
 const readRefreshToken = () => {
   try {
     return localStorage.getItem('admin_refreshToken')
@@ -401,6 +482,20 @@ api.interceptors.response.use(
            * the login page several times a day.
            */
           if (readRefreshToken() && !lastRefreshRejected) {
+            return Promise.reject({ ...error.response.data, status: error.response.status });
+          }
+        }
+
+        const isTaxiSessionRole = tokenRole === 'driver' || tokenRole === 'user';
+        if (isExpired && isTaxiSessionRole && error.config && !error.config._retry) {
+          error.config._retry = true;
+          const fresh = await refreshTaxiAccessToken(tokenRole);
+          if (fresh) {
+            error.config.headers = error.config.headers || {};
+            error.config.headers.Authorization = `Bearer ${fresh}`;
+            return api(error.config);
+          }
+          if (readTaxiRefreshToken(tokenRole) && !taxiLastRefreshRejected.get(tokenRole)) {
             return Promise.reject({ ...error.response.data, status: error.response.status });
           }
         }

@@ -48,7 +48,7 @@ export const config = {
     jwtAccessSecret: process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || generateRandomSecret('JWT_ACCESS_SECRET'),
     jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || generateRandomSecret('JWT_REFRESH_SECRET'),
     jwtAccessExpiresIn: process.env.JWT_ACCESS_EXPIRES || '15m',
-    jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES || '7d',
+    jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES || '30d',
 
     // OTP
     otpExpiry: process.env.OTP_EXPIRY || '5m',
@@ -218,6 +218,8 @@ export const env = {
     mongoUri: config.mongodbUri,
     jwtSecret: config.jwtAccessSecret,
     jwtExpiresIn: config.jwtAccessExpiresIn,
+    jwtRefreshSecret: config.jwtRefreshSecret,
+    jwtRefreshExpiresIn: config.jwtRefreshExpiresIn,
     cloudinary: {
         folder: process.env.CLOUDINARY_FOLDER || 'Jhatpat-taxi',
     },

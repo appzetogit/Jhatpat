@@ -138,7 +138,8 @@ export function getCurrentUser(module) {
  */
 export function isModuleAuthenticated(module) {
   const token = getModuleToken(module);
-  return !!token && !isTokenExpired(token);
+  if (token && !isTokenExpired(token)) return true;
+  return Boolean(getModuleRefreshToken(module));
 }
 
 /**

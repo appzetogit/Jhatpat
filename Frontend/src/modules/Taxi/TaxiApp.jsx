@@ -129,6 +129,7 @@ const AdminUserDetails = lazy(() => import('./modules/admin/pages/users/UserDeta
 const AdminDriverList = lazy(() => import('./modules/admin/pages/drivers/DriverList'));
 const AdminDriverDetails = lazy(() => import('./modules/admin/pages/drivers/DriverDetails'));
 const AdminPendingDrivers = lazy(() => import('./modules/admin/pages/drivers/PendingDrivers'));
+const AdminDriverSelfies = lazy(() => import('./modules/admin/pages/drivers/DriverSelfies'));
 const AdminNegativeBalanceDrivers = lazy(() => import('./modules/admin/pages/drivers/NegativeBalanceDrivers'));
 const AdminWithdrawalRequestDrivers = lazy(() => import('./modules/admin/pages/drivers/WithdrawalRequestDrivers'));
 const AdminWithdrawalRequestDetail = lazy(() => import('./modules/admin/pages/drivers/WithdrawalRequestDetail'));
@@ -772,6 +773,10 @@ function TaxiApp() {
               <Route
                 path="drivers/pending"
                 element={<AdminPendingDrivers />}
+              />
+              <Route
+                path="drivers/selfies"
+                element={<AdminDriverSelfies />}
               />
               <Route path="drivers/wallet" element={<Navigate to="/taxi/admin/drivers/wallet/withdrawals" replace />} />
               <Route

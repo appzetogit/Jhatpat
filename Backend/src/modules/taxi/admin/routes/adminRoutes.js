@@ -98,6 +98,9 @@ import {
   getWithdrawals,
   getZones,
   resetPassword,
+  getDriverSelfies,
+  getDriverSelfieSettingsController,
+  updateDriverSelfieSettingsController,
   verifyResetOtp,
   toggleChannelMail,
   toggleChannelPush,
@@ -325,5 +328,9 @@ adminRouter.get('/admin/reports/user/download', downloadUserReport);
 adminRouter.get('/admin/reports/driver/download', downloadDriverReport);
 adminRouter.get('/admin/reports/driver-duty/download', downloadDriverDutyReport);
 adminRouter.get('/admin/reports/finance/download', downloadFinanceReport);
+
+adminRouter.get('/admin/driver-selfies', getDriverSelfies);
+adminRouter.get('/admin/driver-selfie-settings', getDriverSelfieSettingsController);
+adminRouter.put('/admin/driver-selfie-settings', updateDriverSelfieSettingsController);
 
 adminRouter.use('/', promotionsRouter);

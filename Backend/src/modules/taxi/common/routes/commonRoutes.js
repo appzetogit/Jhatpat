@@ -13,3 +13,4 @@ commonRouter.get('/common/payment-gateway', commonController.getPaymentGatewayCo
 commonRouter.post('/common/payment-gateway/phonepe/callback', commonController.acknowledgePhonePeCallback);
 commonRouter.get('/common/landing-page/settings', commonController.getLandingPageSettings);
 commonRouter.get('/common/website', commonController.getPublicWebsite);
+commonRouter.post('/auth/refresh-token', commonController.refreshTaxiAuthToken);

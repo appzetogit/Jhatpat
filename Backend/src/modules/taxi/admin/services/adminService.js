@@ -23,6 +23,7 @@ import { SurgeSlot } from '../models/SurgeSlot.js';
 import { findOverlappingSlot, normalizeSurgeSlot } from '../../common/surgeSlot.js';
 import { ServiceLocation } from '../models/ServiceLocation.js';
 import { Vehicle } from '../models/Vehicle.js';
+import { issueTaxiTokens } from '../../services/tokenService.js';
 import { Driver } from '../../driver/models/Driver.js';
 import { DriverRegistrationSession } from '../../driver/models/DriverRegistrationSession.js';
 import { Zone } from '../../driver/models/Zone.js';
@@ -1447,8 +1448,11 @@ export const loginAdmin = async ({ email, password }) => {
 
   const [serializedAdmin] = await enrichAdminSummaries([admin]);
 
+  const { token, refreshToken } = await issueTaxiTokens({ sub: String(admin._id), role: 'admin' });
+
   return {
-    token: signAccessToken({ sub: String(admin._id), role: 'admin' }),
+    token,
+    refreshToken,
     admin: serializedAdmin,
   };
 };

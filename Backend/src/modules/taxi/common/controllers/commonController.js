@@ -8,6 +8,7 @@ import { createDefaultBusinessSettings } from '../../admin/data/defaultBusinessS
 import { getReferralSettings, getReferralTranslationContent } from '../../admin/services/adminService.js';
 import { getPublicActivePaymentGateway } from '../../services/paymentGatewayService.js';
 import { LandingPageSetting } from '../../admin/models/LandingPageSetting.js';
+import { rotateTaxiRefreshToken } from '../../services/tokenService.js';
 
 /**
  * Common controller for shared utilities like file uploads
@@ -191,4 +192,13 @@ export const getPublicWebsite = asyncHandler(async (_req, res) => {
     const { getWebsiteForPublic } = await import('../../admin/services/websiteService.js');
     res.set('Cache-Control', 'public, max-age=60');
     return res.json({ success: true, data: await getWebsiteForPublic() });
+});
+
+export const refreshTaxiAuthToken = asyncHandler(async (req, res) => {
+    const refreshToken = req.body?.refreshToken || req.headers['x-refresh-token'];
+    const data = await rotateTaxiRefreshToken(refreshToken);
+    return res.json({
+        success: true,
+        data,
+    });
 });

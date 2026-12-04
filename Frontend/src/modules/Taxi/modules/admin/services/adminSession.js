@@ -73,21 +73,25 @@ export const getUnifiedAdminProfile = () => {
 
 export const isUnifiedAdminAuthenticated = () => {
   const token = getUnifiedAdminToken();
-  return !!token && !isTokenExpired(token);
+  if (token && !isTokenExpired(token)) return true;
+  return Boolean(localStorage.getItem('admin_refreshToken') || localStorage.getItem('refreshToken'));
 };
 
 export const syncAdminSessionBridge = () => {
   const token = getUnifiedAdminToken();
-  if (!token || isTokenExpired(token)) {
+  const hasRefresh = Boolean(localStorage.getItem('admin_refreshToken') || localStorage.getItem('refreshToken'));
+  if ((!token || isTokenExpired(token)) && !hasRefresh) {
     return { token: null, user: null, isAuthenticated: false };
   }
 
   const user = getUnifiedAdminProfile();
-  localStorage.setItem(LEGACY_ADMIN_TOKEN_KEY, token);
-  localStorage.setItem(LEGACY_ADMIN_INFO_KEY, JSON.stringify(user));
-  if (!localStorage.getItem(ADMIN_ACCESS_TOKEN_KEY)) {
-    localStorage.setItem(ADMIN_ACCESS_TOKEN_KEY, token);
+  if (token) {
+    localStorage.setItem(LEGACY_ADMIN_TOKEN_KEY, token);
+    if (!localStorage.getItem(ADMIN_ACCESS_TOKEN_KEY)) {
+      localStorage.setItem(ADMIN_ACCESS_TOKEN_KEY, token);
+    }
   }
+  localStorage.setItem(LEGACY_ADMIN_INFO_KEY, JSON.stringify(user));
   if (!localStorage.getItem(ADMIN_USER_KEY)) {
     localStorage.setItem(ADMIN_USER_KEY, JSON.stringify(user));
   }

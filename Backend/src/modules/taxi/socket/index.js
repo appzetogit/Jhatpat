@@ -113,6 +113,35 @@ export const configureTaxiSocketServer = (io) => {
       }),
     );
 
+    // Lightweight keepalive heartbeat so online drivers who are on another screen
+    // or experiencing transient GPS timeouts stay eligible for dispatch.
+    socket.on(
+      'driver:heartbeat',
+      onAsync(socket, async (payload = {}) => {
+        if (identity.role !== 'driver') {
+          return;
+        }
+        const updateSet = {
+          socketId: socket.id,
+          locationUpdatedAt: new Date(),
+        };
+        if (payload?.coordinates) {
+          try {
+            const normalizedCoords = normalizePoint(payload.coordinates, 'coordinates');
+            updateSet.location = toPoint(normalizedCoords, 'coordinates');
+            const zone = await findZoneByPickup(normalizedCoords);
+            if (zone?._id) updateSet.zoneId = zone._id;
+          } catch {
+            // Keepalive still refreshes locationUpdatedAt even without fresh coords
+          }
+        }
+        await Driver.updateOne(
+          { _id: identity.sub, isOnline: true },
+          { $set: updateSet },
+        );
+      }),
+    );
+
     socket.on(
       'chat:read',
       onAsync(socket, async ({ conversationKey }) => {
@@ -125,6 +154,35 @@ export const configureTaxiSocketServer = (io) => {
           id: identity.sub,
           conversationKey,
         });
+      }),
+    );
+
+    // Lightweight keepalive heartbeat so online drivers who are on another screen
+    // or experiencing transient GPS timeouts stay eligible for dispatch.
+    socket.on(
+      'driver:heartbeat',
+      onAsync(socket, async (payload = {}) => {
+        if (identity.role !== 'driver') {
+          return;
+        }
+        const updateSet = {
+          socketId: socket.id,
+          locationUpdatedAt: new Date(),
+        };
+        if (payload?.coordinates) {
+          try {
+            const normalizedCoords = normalizePoint(payload.coordinates, 'coordinates');
+            updateSet.location = toPoint(normalizedCoords, 'coordinates');
+            const zone = await findZoneByPickup(normalizedCoords);
+            if (zone?._id) updateSet.zoneId = zone._id;
+          } catch {
+            // Keepalive still refreshes locationUpdatedAt even without fresh coords
+          }
+        }
+        await Driver.updateOne(
+          { _id: identity.sub, isOnline: true },
+          { $set: updateSet },
+        );
       }),
     );
 
@@ -204,6 +262,35 @@ export const configureTaxiSocketServer = (io) => {
       }),
     );
 
+    // Lightweight keepalive heartbeat so online drivers who are on another screen
+    // or experiencing transient GPS timeouts stay eligible for dispatch.
+    socket.on(
+      'driver:heartbeat',
+      onAsync(socket, async (payload = {}) => {
+        if (identity.role !== 'driver') {
+          return;
+        }
+        const updateSet = {
+          socketId: socket.id,
+          locationUpdatedAt: new Date(),
+        };
+        if (payload?.coordinates) {
+          try {
+            const normalizedCoords = normalizePoint(payload.coordinates, 'coordinates');
+            updateSet.location = toPoint(normalizedCoords, 'coordinates');
+            const zone = await findZoneByPickup(normalizedCoords);
+            if (zone?._id) updateSet.zoneId = zone._id;
+          } catch {
+            // Keepalive still refreshes locationUpdatedAt even without fresh coords
+          }
+        }
+        await Driver.updateOne(
+          { _id: identity.sub, isOnline: true },
+          { $set: updateSet },
+        );
+      }),
+    );
+
     socket.on(
       'requestRide',
       onAsync(socket, async ({ pickup, drop, fare, estimatedDistanceMeters, estimatedDurationMinutes, vehicleTypeId, vehicleIconType, paymentMethod, serviceType }) => {
@@ -241,6 +328,35 @@ export const configureTaxiSocketServer = (io) => {
       }),
     );
 
+    // Lightweight keepalive heartbeat so online drivers who are on another screen
+    // or experiencing transient GPS timeouts stay eligible for dispatch.
+    socket.on(
+      'driver:heartbeat',
+      onAsync(socket, async (payload = {}) => {
+        if (identity.role !== 'driver') {
+          return;
+        }
+        const updateSet = {
+          socketId: socket.id,
+          locationUpdatedAt: new Date(),
+        };
+        if (payload?.coordinates) {
+          try {
+            const normalizedCoords = normalizePoint(payload.coordinates, 'coordinates');
+            updateSet.location = toPoint(normalizedCoords, 'coordinates');
+            const zone = await findZoneByPickup(normalizedCoords);
+            if (zone?._id) updateSet.zoneId = zone._id;
+          } catch {
+            // Keepalive still refreshes locationUpdatedAt even without fresh coords
+          }
+        }
+        await Driver.updateOne(
+          { _id: identity.sub, isOnline: true },
+          { $set: updateSet },
+        );
+      }),
+    );
+
     socket.on(
       'acceptRide',
       onAsync(socket, async ({ rideId }) => {
@@ -270,6 +386,35 @@ export const configureTaxiSocketServer = (io) => {
       }),
     );
 
+    // Lightweight keepalive heartbeat so online drivers who are on another screen
+    // or experiencing transient GPS timeouts stay eligible for dispatch.
+    socket.on(
+      'driver:heartbeat',
+      onAsync(socket, async (payload = {}) => {
+        if (identity.role !== 'driver') {
+          return;
+        }
+        const updateSet = {
+          socketId: socket.id,
+          locationUpdatedAt: new Date(),
+        };
+        if (payload?.coordinates) {
+          try {
+            const normalizedCoords = normalizePoint(payload.coordinates, 'coordinates');
+            updateSet.location = toPoint(normalizedCoords, 'coordinates');
+            const zone = await findZoneByPickup(normalizedCoords);
+            if (zone?._id) updateSet.zoneId = zone._id;
+          } catch {
+            // Keepalive still refreshes locationUpdatedAt even without fresh coords
+          }
+        }
+        await Driver.updateOne(
+          { _id: identity.sub, isOnline: true },
+          { $set: updateSet },
+        );
+      }),
+    );
+
     socket.on(
       'submitRideBid',
       onAsync(socket, async ({ rideId, bidFare }) => {
@@ -289,6 +434,35 @@ export const configureTaxiSocketServer = (io) => {
         });
 
         await notifyRideBidUpdated(result);
+      }),
+    );
+
+    // Lightweight keepalive heartbeat so online drivers who are on another screen
+    // or experiencing transient GPS timeouts stay eligible for dispatch.
+    socket.on(
+      'driver:heartbeat',
+      onAsync(socket, async (payload = {}) => {
+        if (identity.role !== 'driver') {
+          return;
+        }
+        const updateSet = {
+          socketId: socket.id,
+          locationUpdatedAt: new Date(),
+        };
+        if (payload?.coordinates) {
+          try {
+            const normalizedCoords = normalizePoint(payload.coordinates, 'coordinates');
+            updateSet.location = toPoint(normalizedCoords, 'coordinates');
+            const zone = await findZoneByPickup(normalizedCoords);
+            if (zone?._id) updateSet.zoneId = zone._id;
+          } catch {
+            // Keepalive still refreshes locationUpdatedAt even without fresh coords
+          }
+        }
+        await Driver.updateOne(
+          { _id: identity.sub, isOnline: true },
+          { $set: updateSet },
+        );
       }),
     );
 
@@ -313,7 +487,10 @@ export const configureTaxiSocketServer = (io) => {
     socket.on('disconnect', async () => {
       if (identity.role === 'driver') {
         clearDriverRoute(identity.sub);
-        await Driver.findByIdAndUpdate(identity.sub, { socketId: null });
+        await Driver.updateOne(
+          { _id: identity.sub, socketId: socket.id },
+          { $set: { socketId: null } },
+        );
       }
     });
   });
