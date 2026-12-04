@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import ms from 'ms';
 import { env } from '../../../config/env.js';
 import { TaxiRefreshToken } from '../models/TaxiRefreshToken.js';
-import { ApiError } from '../common/utils/ApiError.js';
+import { ApiError } from '../../../utils/ApiError.js';
 
 export const signAccessToken = ({ sub, role }) =>
   jwt.sign({ role }, env.jwtSecret, {
