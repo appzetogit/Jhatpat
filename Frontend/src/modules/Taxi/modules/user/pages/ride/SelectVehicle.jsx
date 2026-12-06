@@ -1270,6 +1270,9 @@ const SelectVehicle = () => {
    * cannot be fetched, so the screen is never blank.
    */
   const [serverQuotes, setServerQuotes] = useState({});
+  // The distance the server priced the trip on, shown so the rider sees the same
+  // number that is charged (a bike is measured on the bike route).
+  const [serverTrip, setServerTrip] = useState(null);
   const [isLoadingServerQuotes, setIsLoadingServerQuotes] = useState(false);
   const vehicleQuoteKey = useMemo(
     () => vehicles.map((v) => `${v.vehicleTypeId || ''}:${v.transportType || ''}`).join(','),
@@ -1279,6 +1282,7 @@ const SelectVehicle = () => {
   useEffect(() => {
     if (!vehicles.length || !Array.isArray(pickupCoords) || !Array.isArray(dropCoords)) {
       setServerQuotes({});
+      setServerTrip(null);
       return undefined;
     }
 
@@ -1316,11 +1320,16 @@ const SelectVehicle = () => {
         );
         if (!active) return;
         const next = {};
+        let trip = null;
         for (const quote of results.flat()) {
           const total = Number(quote?.fare?.total);
-          if (quote?.available && Number.isFinite(total)) next[String(quote.vehicleTypeId)] = total;
+          if (quote?.available && Number.isFinite(total)) {
+            next[String(quote.vehicleTypeId)] = total;
+            if (!trip && Number(quote.measuredDistanceMeters) > 0) trip = Number(quote.measuredDistanceMeters);
+          }
         }
         setServerQuotes(next);
+        setServerTrip(trip);
       } finally {
         if (active) setIsLoadingServerQuotes(false);
       }
@@ -1979,6 +1988,12 @@ const SelectVehicle = () => {
             onScroll={handleScroll}
             className="flex-1 overflow-y-auto no-scrollbar px-3 pt-1 pb-2 space-y-2.5"
           >
+            {!isLoadingVehicles && !vehicleLoadError && Number(serverTrip) > 0 && (
+              <p className="px-1 text-[11px] font-semibold text-slate-500">
+                Trip distance {(Number(serverTrip) / 1000).toFixed(1)} km - fares are for this distance
+              </p>
+            )}
+
             {isLoadingVehicles && (
               <div className="min-h-[180px] flex flex-col items-center justify-center gap-3 text-slate-400">
                 <LoaderCircle size={26} className="animate-spin" />
