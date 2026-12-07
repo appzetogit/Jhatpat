@@ -1103,15 +1103,6 @@ const syncDeliveryWithRide = async (ride) => {
   ride.deliveryId = delivery._id;
   await ride.save();
 
-  await Driver.updateOne(
-    { _id: driverId },
-    {
-      $set: {
-        location: toPoint(normalizedCoords, 'coordinates'),
-        locationUpdatedAt: new Date(),
-      },
-    },
-  ).catch(() => {});
   return delivery;
 };
 
@@ -2293,15 +2284,8 @@ export const updateRideLifecycle = async ({ rideId, driverId, nextStatus, paymen
 
   await ride.save();
 
-  await Driver.updateOne(
-    { _id: driverId },
-    {
-      $set: {
-        location: toPoint(normalizedCoords, 'coordinates'),
-        locationUpdatedAt: new Date(),
-      },
-    },
-  ).catch(() => {});
+  // A status tap proves the driver's app is alive; the position itself comes from the socket.
+  await Driver.updateOne({ _id: driverId }, { $set: { locationUpdatedAt: new Date() } }).catch(() => {});
   await syncDeliveryWithRide(ride);
 
   let walletUpdate = null;
@@ -2392,16 +2376,6 @@ export const appendRideMessage = async ({ rideId, role, senderId, message }) => 
   }
 
   await ride.save();
-
-  await Driver.updateOne(
-    { _id: driverId },
-    {
-      $set: {
-        location: toPoint(normalizedCoords, 'coordinates'),
-        locationUpdatedAt: new Date(),
-      },
-    },
-  ).catch(() => {});
 
   const latestMessage = ride.messages[ride.messages.length - 1];
 
