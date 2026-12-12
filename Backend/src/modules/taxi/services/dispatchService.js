@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { distanceBetweenMeters } from '../common/tripMeasure.js';
 import { ApiError } from '../../../utils/ApiError.js';
 import { Ride } from '../user/models/Ride.js';
 import { User } from '../user/models/User.js';
@@ -1392,7 +1393,7 @@ export const notifyLateAvailableDriver = async (driverId) => {
   }
 
   const driver = await Driver.findById(driverId)
-    .select('_id isOnline isOnRide wallet location zoneId vehicleTypeId vehicleType vehicleIconType');
+    .select('_id isOnline isOnRide wallet location zoneId vehicleTypeId vehicleType vehicleIconType routeBooking');
 
   if (!driver?.isOnline || driver?.isOnRide || driver?.wallet?.isBlocked || !driver?.location?.coordinates?.length) {
     return;
@@ -1423,6 +1424,16 @@ export const notifyLateAvailableDriver = async (driverId) => {
       dispatchConfig.baseDistanceMeters || dispatchConfig.maxDistanceMeters,
       attemptIndex,
     );
+    // Cheap straight-line check first: matchDrivers runs several geo queries, and most
+    // waiting rides are nowhere near this driver. Route-booking drivers are matched on
+    // their anchor point, not on where they are, so they skip the shortcut.
+    if (!driver.routeBooking?.enabled
+      && distanceBetweenMeters(
+        { lat: driver.location.coordinates[1], lng: driver.location.coordinates[0] },
+        { lat: ride.pickupLocation.coordinates[1], lng: ride.pickupLocation.coordinates[0] },
+      ) > radius * 1.05) {
+      continue;
+    }
     const dispatchVehicleTypeIds = getDispatchVehicleTypeIds(ride);
     const { zone, drivers, searchRadiusMeters } = await matchDrivers(ride.pickupLocation.coordinates, {
       maxDistance: radius,

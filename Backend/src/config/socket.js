@@ -112,7 +112,7 @@ export const initSocket = async (server) => {
                 });
                 return next(new Error('AUTH_MISSING'));
             }
-            logger.info(`[DeliverySocket] Handshake token received`, {
+            logger.debug?.(`[DeliverySocket] Handshake token received`, {
                 socketId: socket.id,
                 origin: socket?.handshake?.headers?.origin || null,
                 host: socket?.handshake?.headers?.host || null,
@@ -121,7 +121,7 @@ export const initSocket = async (server) => {
             });
             const decoded = verifyAccessToken(token);
             socket.user = { userId: decoded.userId, role: decoded.role };
-            logger.info(`Socket auth success: ${decoded.role}:${decoded.userId} for socket ${socket.id}`);
+            logger.debug?.(`Socket auth success: ${decoded.role}:${decoded.userId} for socket ${socket.id}`);
             return next();
         } catch (err) {
             logger.error(`Socket auth failed for socket ${socket.id}: ${err.message}`);

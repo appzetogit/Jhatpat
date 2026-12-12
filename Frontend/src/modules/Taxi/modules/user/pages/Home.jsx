@@ -216,6 +216,12 @@ const Home = () => {
         return;
       }
 
+      // Signed out, the call can only answer 401.
+      if (!(localStorage.getItem('userToken') || localStorage.getItem('token'))) {
+        scheduleNextSync();
+        return;
+      }
+
       syncInFlight = true;
       try {
         let rideData = null;
