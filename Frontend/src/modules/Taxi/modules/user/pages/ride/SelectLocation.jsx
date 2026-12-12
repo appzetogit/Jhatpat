@@ -345,6 +345,8 @@ const SelectLocation = () => {
             fields: ['formatted_address', 'geometry.location', 'name'],
           },
           (place, status) => {
+            // Details end the autocomplete session; the next search needs a new one.
+            resetAutocompleteSessionToken();
             const location = place?.geometry?.location;
 
             if (status === 'OK' && location) {
@@ -560,7 +562,8 @@ const SelectLocation = () => {
     
     // Only update and geocode if the center has actually changed significantly
     const dist = Math.abs(lat - lastCenterRef.current.lat) + Math.abs(lng - lastCenterRef.current.lng);
-    if (dist < 0.00001) {
+    // About 20 m: a smaller nudge is the same address, and each lookup is billed.
+    if (dist < 0.0002) {
       setIsDragging(false);
       return;
     }

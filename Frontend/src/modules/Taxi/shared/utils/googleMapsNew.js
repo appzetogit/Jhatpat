@@ -10,6 +10,22 @@
  * change by one constructor each.
  */
 
+import { remainingRoute } from './routeReuse';
+
+// Predictions by place id: fetching details from the prediction keeps the
+// autocomplete session, so Google bills the search as one session.
+const predictionById = new Map();
+// Last route per destination, and calls in progress (two screens often ask at once).
+const routeCache = new Map();
+const routeInFlight = new Map();
+
+const toLiteral = (point) => {
+  if (!point || typeof point === 'string') return null;
+  const lat = Number(typeof point.lat === 'function' ? point.lat() : point.lat);
+  const lng = Number(typeof point.lng === 'function' ? point.lng() : point.lng);
+  return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+};
+
 const hasMaps = () => typeof window !== 'undefined' && Boolean(window.google?.maps?.importLibrary);
 
 export const newMapsAvailable = hasMaps;
@@ -37,6 +53,11 @@ export class AutocompleteAdapter {
       return suggestions
         .map((s) => s.placePrediction)
         .filter(Boolean)
+        .map((p) => {
+          if (predictionById.size > 200) predictionById.clear();
+          predictionById.set(p.placeId, p);
+          return p;
+        })
         .map((p) => ({
           place_id: p.placeId,
           description: p.text?.text || '',
@@ -61,11 +82,14 @@ export class PlacesAdapter {
   getDetails(request = {}, callback) {
     (async () => {
       const { Place } = await window.google.maps.importLibrary('places');
-      const place = new Place({ id: request.placeId });
-      await place.fetchFields({ fields: ['displayName', 'formattedAddress', 'location'] });
+      const prediction = predictionById.get(request.placeId);
+      const place = prediction ? prediction.toPlace() : new Place({ id: request.placeId });
+      // Address and location only: asking for the name moves the call to a dearer price tier.
+      await place.fetchFields({ fields: ['formattedAddress', 'location'] });
+      predictionById.delete(request.placeId);
       const location = place.location;
       return {
-        name: place.displayName || '',
+        name: prediction?.mainText?.text || '',
         formatted_address: place.formattedAddress || '',
         geometry: location ? { location: { lat: () => location.lat(), lng: () => location.lng() } } : null,
       };
@@ -83,37 +107,67 @@ export class PlacesAdapter {
  * Returns one leg that covers the whole trip (pickup, stops, drop) -- the old
  * code read only the first leg, which dropped everything after a stop.
  */
+const asLegacyRoute = ({ path, distanceMeters, durationMillis }) => ({
+  routes: [{
+    // The callers read points as LatLng objects, with lat() and lng() methods.
+    overview_path: path.map((point) => ({ lat: () => point.lat, lng: () => point.lng })),
+    legs: [{
+      distance: { value: distanceMeters },
+      duration: { value: Math.round(durationMillis / 1000) },
+    }],
+  }],
+});
+
+const fetchRoute = async (params) => {
+  const { Route } = await window.google.maps.importLibrary('routes');
+  const result = await Route.computeRoutes(params);
+  const route = result?.routes?.[0];
+  if (!route) throw new Error('ZERO_RESULTS');
+  return {
+    at: Date.now(),
+    path: (route.path || []).map(toLiteral).filter(Boolean),
+    distanceMeters: Number(route.distanceMeters || 0),
+    durationMillis: Number(route.durationMillis || 0),
+  };
+};
+
 export class DirectionsAdapter {
   route(request = {}, callback) {
     (async () => {
-      const { Route } = await window.google.maps.importLibrary('routes');
       const stops = (request.waypoints || [])
         .map((w) => (typeof w === 'string' ? w : w?.location))
         .filter(Boolean);
       const mode = String(request.travelMode || 'DRIVING').toUpperCase();
-      const result = await Route.computeRoutes({
-        origin: request.origin,
-        destination: request.destination,
-        intermediates: stops.length ? stops : undefined,
-        travelMode: mode,
-        fields: ['path', 'distanceMeters', 'durationMillis'],
-      });
-      const route = result?.routes?.[0];
-      if (!route) throw new Error('ZERO_RESULTS');
-      return {
-        routes: [{
-          // The callers read points as LatLng objects, with lat() and lng() methods.
-          overview_path: (route.path || []).map((point) => (
-            typeof point.lat === 'function' ? point : { lat: () => Number(point.lat), lng: () => Number(point.lng) }
-          )),
-          legs: [{
-            distance: { value: Number(route.distanceMeters || 0) },
-            duration: { value: Math.round(Number(route.durationMillis || 0) / 1000) },
-          }],
-        }],
-      };
+      const origin = toLiteral(request.origin);
+      const tripKey = JSON.stringify([toLiteral(request.destination) || request.destination, stops, mode]);
+
+      // Stops can lie behind the driver, so only direct routes are trimmed and reused.
+      const cached = routeCache.get(tripKey);
+      if (cached && origin) {
+        if (!stops.length) {
+          const rest = remainingRoute(cached, origin);
+          if (rest) return rest;
+        }
+      }
+
+      const callKey = JSON.stringify([origin || request.origin, tripKey]);
+      let pending = routeInFlight.get(callKey);
+      if (!pending) {
+        pending = fetchRoute({
+          origin: request.origin,
+          destination: request.destination,
+          intermediates: stops.length ? stops : undefined,
+          travelMode: mode,
+          fields: ['path', 'distanceMeters', 'durationMillis'],
+        }).finally(() => routeInFlight.delete(callKey));
+        routeInFlight.set(callKey, pending);
+      }
+      const fresh = await pending;
+      if (routeCache.size > 50) routeCache.clear();
+      routeCache.set(tripKey, fresh);
+      return fresh;
     })()
-      .then((result) => callback?.(result, 'OK'))
+      .then((route) => callback?.(asLegacyRoute(route), 'OK'))
       .catch((err) => {
         console.error('[Routes]', err?.message || err);
         callback?.(null, toStatus(err));

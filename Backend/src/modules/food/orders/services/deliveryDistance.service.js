@@ -43,6 +43,7 @@ const CACHE_MAX_ENTRIES = 5000;
 const REQUEST_TIMEOUT_MS = 5000;
 
 const cache = new Map();
+const inFlight = new Map();
 
 /**
  * 4 decimal places is about 11 metres — finer than the accuracy of a pinned
@@ -115,13 +116,20 @@ export const resolveDeliveryDistanceKm = async (origin, destination, { travelMod
     const cached = readCache(key);
     if (cached) return cached;
 
-    const roadKm = await fetchRoadDistanceKm(origin, destination, travelMode);
-
-    const result = roadKm !== null
-        ? { km: round2(roadKm), source: 'road' }
-        // Never fall back to bare haversine: that is the bug being fixed.
-        : { km: round2(straightKm * ROAD_FACTOR), source: 'straight_line_estimated' };
-
-    writeCache(key, result);
-    return result;
+    // Quotes for the same trip arrive in bursts; they share one (billed) routing call.
+    let pending = inFlight.get(key);
+    if (!pending) {
+        pending = fetchRoadDistanceKm(origin, destination, travelMode)
+            .then((roadKm) => {
+                const result = roadKm !== null
+                    ? { km: round2(roadKm), source: 'road' }
+                    // Never fall back to bare haversine: that is the bug being fixed.
+                    : { km: round2(straightKm * ROAD_FACTOR), source: 'straight_line_estimated' };
+                writeCache(key, result);
+                return result;
+            })
+            .finally(() => inFlight.delete(key));
+        inFlight.set(key, pending);
+    }
+    return pending;
 };

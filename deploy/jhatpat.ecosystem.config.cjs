@@ -10,8 +10,10 @@
  *         "order" can't collide with another project's queues of the same name
  *   uploads  /var/www/jhatpat-uploads (NOT the shared /var/www/uploads)
  *
- * Fork mode, single instance: this box is RAM-constrained (~1.8G free across
- * 30+ existing pm2 apps), and food/taxi here don't need cluster mode to start.
+ * Fork mode, single instance ON PURPOSE: ride dispatch keeps its timers and the
+ * list of waiting rides in this process's memory (dispatchService.activeDispatches)
+ * and Socket.IO has no sticky sessions. Two API instances would offer rides wrongly.
+ * Move that state to Redis before ever raising `instances`.
  *
  * jhatpat-workers runs src/queues/workers/index.js (all 6 BullMQ workers in
  * one process — see that file's header for why). Without it, enabling
@@ -34,7 +36,9 @@ module.exports = {
       autorestart: true,
       max_restarts: 10,
       min_uptime: '20s',
-      max_memory_restart: '450M',
+      // The box has 8 GB; restarting at 450M dropped every socket in the middle of a busy spell.
+      max_memory_restart: '1500M',
+      node_args: '--max-old-space-size=1280',
       watch: false,
       env: {
         NODE_ENV: 'production',
@@ -55,7 +59,7 @@ module.exports = {
       autorestart: true,
       max_restarts: 10,
       min_uptime: '20s',
-      max_memory_restart: '300M',
+      max_memory_restart: '600M',
       watch: false,
       env: {
         NODE_ENV: 'production'

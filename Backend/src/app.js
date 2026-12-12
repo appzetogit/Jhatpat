@@ -88,7 +88,8 @@ app.use(cors({
     },
     credentials: true
 }));
-app.use(morgan('dev'));
+// Production logs each API request once, in responseTimeLogger; morgan would write it twice.
+if (config.nodeEnv !== 'production') app.use(morgan('dev'));
 app.use(express.json({
     limit: config.requestJsonLimit,
     verify: (req, res, buf) => {
