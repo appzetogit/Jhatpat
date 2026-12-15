@@ -29,6 +29,7 @@ import { pickSurgeSlot, surgeFromPercent } from '../common/surgeSlot.js';
 import { SurgeSlot } from '../admin/models/SurgeSlot.js';
 import { measureTrip, measureTripRoad, distanceBetweenMeters } from '../common/tripMeasure.js';
 
+import { sendPushNotificationToEntities } from './pushNotificationService.js';
 import { taxiReferralFor } from '../../../core/referral/referralSettings.service.js';
 const clearUserActiveRideIfPresent = async (user) => {
   if (!user?.currentRideId) {
@@ -2335,6 +2336,20 @@ export const updateRideLifecycle = async ({ rideId, driverId, nextStatus, paymen
     // Trigger invoice email and WhatsApp asynchronously
     sendTaxiInvoiceEmail(populatedRide, populatedRide.userId).catch(err => logger.error('Error triggering taxi invoice email', err));
     sendTaxiInvoiceWhatsApp(populatedRide, populatedRide.userId).catch(err => logger.error('Error triggering taxi invoice WhatsApp', err));
+  }
+
+  const customerPush = {
+    [RIDE_LIVE_STATUS.ARRIVING]: ['Driver has arrived', 'Your driver is at the pickup point.'],
+    [RIDE_LIVE_STATUS.STARTED]: ['Ride started', 'Your ride has started. Have a safe trip!'],
+    [RIDE_LIVE_STATUS.COMPLETED]: ['Ride completed', 'Your ride is complete. Thanks for riding with us.'],
+  }[nextStatus];
+  if (customerPush) {
+    sendPushNotificationToEntities({
+      userIds: [String(ride.userId)],
+      title: customerPush[0],
+      body: customerPush[1],
+      data: { type: `ride_${nextStatus}`, rideId: String(ride._id), serviceType: ride.serviceType || 'ride' },
+    }).catch((err) => logger.warn(`ride status push failed for ride ${ride._id}: ${err?.message || err}`));
   }
 
   return populatedRide;

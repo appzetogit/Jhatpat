@@ -922,12 +922,9 @@ export const cancelRideByUser = async ({ rideId, userId, reason = '', reasonCode
     : 'No cancellation charge applied.';
 
   sendPushNotificationToEntities({
-    entityType: 'user',
-    entityIds: [String(ride.userId)],
-    notification: {
-      title: 'Ride Cancelled',
-      body: `Ride cancelled successfully. ${userChargeAppliedMsg}`,
-    },
+    userIds: [String(ride.userId)],
+    title: 'Ride Cancelled',
+    body: `Ride cancelled successfully. ${userChargeAppliedMsg}`,
     data: {
       type: 'ride_cancellation',
       rideId: String(ride._id),
@@ -937,12 +934,9 @@ export const cancelRideByUser = async ({ rideId, userId, reason = '', reasonCode
 
   if (ride.driverId) {
     sendPushNotificationToEntities({
-      entityType: 'driver',
-      entityIds: [String(ride.driverId)],
-      notification: {
-        title: 'Ride Cancelled',
-        body: 'The user has cancelled this ride.',
-      },
+      driverIds: [String(ride.driverId)],
+      title: 'Ride Cancelled',
+      body: 'The user has cancelled this ride.',
       data: {
         type: 'ride_cancellation',
         rideId: String(ride._id),

@@ -217,11 +217,16 @@ const buildMessagePayload = (payload = {}, token) => {
         }
     }
 
+    // Data-only: the app builds the notification itself, so title/body ride in data.
+    if (payload.dataOnly) {
+        data.title = notification.title;
+        data.body = notification.body;
+    }
     if (Object.keys(data).length > 0) {
         message.data = data;
     }
 
-    message.android = {
+    message.android = payload.dataOnly ? { priority: 'high' } : {
         priority: 'high',
         notification: {
             // Caller-specified so a client that created its own channel (a
