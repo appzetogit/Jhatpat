@@ -617,6 +617,11 @@ const emitRideRequestToDrivers = async ({
       rideId: String(ride._id),
       serviceType: ride.serviceType || 'ride',
       userId: String(ride.userId?._id || ride.userId || ''),
+      pickupLat: ride.pickupLocation?.coordinates?.[1] != null ? String(ride.pickupLocation.coordinates[1]) : '',
+      pickupLng: ride.pickupLocation?.coordinates?.[0] != null ? String(ride.pickupLocation.coordinates[0]) : '',
+      dropLat: ride.dropLocation?.coordinates?.[1] != null ? String(ride.dropLocation.coordinates[1]) : '',
+      dropLng: ride.dropLocation?.coordinates?.[0] != null ? String(ride.dropLocation.coordinates[0]) : '',
+      estimatedDistanceMeters: ride.estimatedDistanceMeters != null ? String(ride.estimatedDistanceMeters) : '',
     },
     // Data-only: a notification payload is handled by the OS tray while the
     // app is backgrounded, which several OEMs (OnePlus among them) throttle

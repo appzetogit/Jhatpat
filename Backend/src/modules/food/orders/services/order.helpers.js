@@ -266,8 +266,9 @@ export function buildDeliverySocketPayload(orderDoc, restaurantDoc = null) {
       restaurant?.ownerPhone ||
       "",
     restaurantLocation: {
-      latitude: restaurantLocation?.latitude,
-      longitude: restaurantLocation?.longitude,
+      latitude: restaurantLocation?.latitude ?? restaurantLocation?.coordinates?.[1],
+      longitude: restaurantLocation?.longitude ?? restaurantLocation?.coordinates?.[0],
+      coordinates: restaurantLocation?.coordinates,
       address:
         restaurantLocation?.address ||
         restaurantLocation?.formattedAddress ||

@@ -1,5 +1,6 @@
 import { FoodDeliveryPartner } from '../../modules/food/delivery/models/deliveryPartner.model.js';
 import { FoodOrder } from '../../modules/food/orders/models/order.model.js';
+import { buildOrderIdentityFilter } from '../../modules/food/orders/services/order.helpers.js';
 import { logger } from '../../utils/logger.js';
 import { connectDB } from '../../config/db.js';
 import { getRedisClient } from '../../config/redis.js';
@@ -42,29 +43,37 @@ const handleHotSync = async ({ userId, orderId }) => {
         const updates = [];
 
         if (riderData && userId) {
+            const lat = Number(riderData.lat);
+            const lng = Number(riderData.lng);
             updates.push(
                 FoodDeliveryPartner.findByIdAndUpdate(userId, {
                     $set: {
                         lastLocation: {
                             type: 'Point',
-                            coordinates: [riderData.lng, riderData.lat]
-                        }
+                            coordinates: [lng, lat]
+                        },
+                        ...(Number.isFinite(lat) ? { lastLat: lat } : {}),
+                        ...(Number.isFinite(lng) ? { lastLng: lng } : {}),
+                        lastLocationAt: new Date(),
                     }
                 })
             );
         }
 
         if (orderData && orderId) {
-            updates.push(
-                FoodOrder.findOneAndUpdate({ orderId }, {
-                    $set: {
-                        lastRiderLocation: {
-                            type: 'Point',
-                            coordinates: [orderData.lng, orderData.lat]
+            const orderFilter = buildOrderIdentityFilter(orderId);
+            if (orderFilter) {
+                updates.push(
+                    FoodOrder.findOneAndUpdate(orderFilter, {
+                        $set: {
+                            lastRiderLocation: {
+                                type: 'Point',
+                                coordinates: [orderData.lng, orderData.lat]
+                            }
                         }
-                    }
-                })
-            );
+                    })
+                );
+            }
         }
 
         if (updates.length > 0) {

@@ -256,12 +256,10 @@ const collectDirectTargets = async ({ userIds = [], driverIds = [] }) => {
       .lean();
 
     // A driver who signed in through the delivery app registered their push
-    // token against the FoodDeliveryPartner document, because that is the
-    // identity their token carries. Reading only the Driver document finds
-    // nothing, so the ride offer goes out over the socket alone and a
-    // backgrounded driver never hears about it.
+    // token against the FoodDeliveryPartner document. Always load it for all
+    // linked drivers so a stale token on Driver never hides a fresh partner token.
     const partnerIds = drivers
-      .filter((d) => d.legacyDeliveryPartnerId && !hasAnyPushToken(d))
+      .filter((d) => d.legacyDeliveryPartnerId)
       .map((d) => d.legacyDeliveryPartnerId);
 
     let partnerTokens = new Map();
@@ -277,18 +275,22 @@ const collectDirectTargets = async ({ userIds = [], driverIds = [] }) => {
     }
 
     drivers.forEach((driver) => {
-      const source = hasAnyPushToken(driver)
-        ? driver
-        : partnerTokens.get(String(driver.legacyDeliveryPartnerId)) || driver;
-
-      // entityId stays the DRIVER id wherever the token came from — delivery
-      // receipts and stale-token cleanup are keyed on it.
-      listEntityPushTokens(source, 'driver').forEach((tokenEntry) => {
+      listEntityPushTokens(driver, 'driver').forEach((tokenEntry) => {
         targets.push({
           ...tokenEntry,
           entityId: String(driver._id),
         });
       });
+
+      const partnerSource = partnerTokens.get(String(driver.legacyDeliveryPartnerId));
+      if (partnerSource) {
+        listEntityPushTokens(partnerSource, 'driver').forEach((tokenEntry) => {
+          targets.push({
+            ...tokenEntry,
+            entityId: String(driver._id),
+          });
+        });
+      }
     });
   }
 

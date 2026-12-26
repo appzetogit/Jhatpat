@@ -372,6 +372,20 @@ export const upsertFirebaseDeviceToken = async ({ ownerType, ownerId, token, pla
         },
       },
     );
+
+    // Sync mobile FCM token from FoodDeliveryPartner to linked TaxiDriver so ride/parcel pushes
+    // never target an empty or stale token on TaxiDriver.
+    if (String(ownerType).toUpperCase() === 'DELIVERY_PARTNER' && normalizedPlatform === 'mobile') {
+      try {
+        const { Driver } = await import('../../modules/taxi/driver/models/Driver.js');
+        await Driver.updateMany(
+          { legacyDeliveryPartnerId: doc._id },
+          { $set: { fcmTokenMobile: normalizedToken } },
+        );
+      } catch {
+        // Non-fatal if TaxiDriver sync fails
+      }
+    }
     return { success: true };
 };
 
@@ -405,6 +419,18 @@ export const removeFirebaseDeviceToken = async ({ ownerType, ownerId, token, pla
     }
 
     await doc.save();
+
+    if (String(ownerType).toUpperCase() === 'DELIVERY_PARTNER' && (!platform || platform === 'mobile')) {
+      try {
+        const { Driver } = await import('../../modules/taxi/driver/models/Driver.js');
+        await Driver.updateMany(
+          { legacyDeliveryPartnerId: doc._id, fcmTokenMobile: normalizedToken },
+          { $set: { fcmTokenMobile: '' } },
+        );
+      } catch {
+        // Non-fatal
+      }
+    }
     return { success: true };
 };
 

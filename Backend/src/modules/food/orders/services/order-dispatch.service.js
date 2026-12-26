@@ -302,15 +302,25 @@ export async function updateDispatchSettings(dispatchMode, adminId) {
  */
 const offerPushData = (order, payload = {}) => {
   const str = (value) => (value === null || value === undefined ? '' : String(value));
+  const restLoc = payload.restaurantLocation || {};
+  const restLat = restLoc.latitude ?? restLoc.coordinates?.[1];
+  const restLng = restLoc.longitude ?? restLoc.coordinates?.[0];
+  const custLoc = order?.deliveryAddress?.location || payload?.deliveryAddress?.location || {};
+  const custLat = custLoc.latitude ?? custLoc.coordinates?.[1];
+  const custLng = custLoc.longitude ?? custLoc.coordinates?.[0];
   return {
     type: 'new_order',
     orderId: order._id.toString(),
     restaurantName: str(payload.restaurantName),
     restaurantAddress: str(payload.restaurantAddress),
     pickupAddress: str(payload.restaurantAddress),
+    restaurantLat: str(restLat),
+    restaurantLng: str(restLng),
     customerName: str(payload.customerName),
     customerAddress: str(payload.customerAddress),
     dropAddress: str(payload.customerAddress),
+    customerLat: str(custLat),
+    customerLng: str(custLng),
     tripDistanceKm: str(payload.tripDistanceKm),
     tripDurationMins: str(payload.tripDurationMins),
     earningAmount: str(payload.earningAmount ?? payload.riderEarning),

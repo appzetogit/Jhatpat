@@ -77,23 +77,39 @@ const round2 = (n) => Math.round(Number(n) * 100) / 100;
 
 const isPoint = (p) => p && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng));
 
+const fetchOsrmRoadDistanceKm = async (origin, destination) => {
+    try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${origin.lng},${origin.lat};${destination.lng},${destination.lat}?overview=false`;
+        const response = await fetch(url, { signal: AbortSignal.timeout(4000) });
+        if (!response.ok) return null;
+        const json = await response.json();
+        const meters = Number(json?.routes?.[0]?.distance);
+        return Number.isFinite(meters) && meters > 0 ? meters / 1000 : null;
+    } catch {
+        return null;
+    }
+};
+
 const fetchRoadDistanceKm = async (origin, destination, travelMode = 'DRIVE') => {
     const apiKey = await getGoogleMapsApiKey();
-    if (!apiKey) {
-        logger.warn('[delivery-distance] no Google Maps key; using scaled straight-line distance');
-        return null;
+    if (apiKey) {
+        let route = await computeRoute(origin, destination, apiKey, { timeoutMs: REQUEST_TIMEOUT_MS, travelMode });
+        // Not every place has a two-wheeler route; a car route is the next best measure.
+        if ((!route || !Number.isFinite(route.distanceMeters)) && travelMode !== 'DRIVE') {
+            route = await computeRoute(origin, destination, apiKey, { timeoutMs: REQUEST_TIMEOUT_MS, travelMode: 'DRIVE' });
+        }
+        if (route && Number.isFinite(route.distanceMeters)) {
+            return route.distanceMeters / 1000;
+        }
     }
 
-    let route = await computeRoute(origin, destination, apiKey, { timeoutMs: REQUEST_TIMEOUT_MS, travelMode });
-    // Not every place has a two-wheeler route; a car route is the next best measure.
-    if ((!route || !Number.isFinite(route.distanceMeters)) && travelMode !== 'DRIVE') {
-        route = await computeRoute(origin, destination, apiKey, { timeoutMs: REQUEST_TIMEOUT_MS, travelMode: 'DRIVE' });
+    const osrmKm = await fetchOsrmRoadDistanceKm(origin, destination);
+    if (Number.isFinite(osrmKm) && osrmKm > 0) {
+        return osrmKm;
     }
-    if (!route || !Number.isFinite(route.distanceMeters)) {
-        logger.warn('[delivery-distance] no route from Routes API; using scaled straight-line distance');
-        return null;
-    }
-    return route.distanceMeters / 1000;
+
+    logger.warn('[delivery-distance] no route from Routes API or OSRM; using scaled straight-line distance');
+    return null;
 };
 
 /**

@@ -98,7 +98,7 @@ export async function getOrderRoute(orderId, { lat, lng, target } = {}, viewer =
   // Always answer with the origin even when the geometry cannot be built: the
   // customer's map uses it to place the rider marker, and returning nothing
   // would blank a marker that was previously correct.
-  const base = { target: leg, origin, polyline: '', durationMins: null, distanceKm: null };
+  const base = { target: leg, origin, destination, polyline: '', durationMins: null, distanceKm: null };
 
   if (!origin || !destination) return base;
 
