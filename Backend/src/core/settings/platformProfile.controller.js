@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer';
 import { sendResponse, sendError } from '../../utils/response.js';
 import { logger } from '../../utils/logger.js';
+import { smsGatewayUrl } from '../otp/smsGatewayUrl.js';
 import {
   getPlatformProfileForAdmin,
   updatePlatformProfile,
@@ -94,7 +95,7 @@ export const testSmsController = async (req, res) => {
     if (!apiKey || !senderId) return sendError(res, 400, 'Enter the API key and sender id first');
     if (phone.length !== 10) return sendError(res, 400, 'Enter a 10-digit mobile number to send the test to');
     if (!template || !template.includes('{{OTP}}')) return sendError(res, 400, 'The template must contain {{OTP}}');
-    const url = new URL(String(process.env.SMS_INDIA_HUB_URL || '').trim() || 'http://cloud.smsindiahub.in/vendorsms/pushsms.aspx');
+    const url = new URL(String(process.env.SMS_INDIA_HUB_URL || '').trim() || smsGatewayUrl('/vendorsms/pushsms.aspx'));
     url.searchParams.append('APIKey', apiKey);
     url.searchParams.append('sid', senderId);
     url.searchParams.append('msisdn', `91${phone}`);

@@ -1,10 +1,11 @@
 import { env } from '../../../config/env.js';
+import { smsGatewayUrl } from '../../../core/otp/smsGatewayUrl.js';
 import { smsCredentials } from '../../../core/settings/platformProfile.service.js';
 import { managedBrand } from '../../../core/settings/platformProfile.service.js';
 import { ApiError } from '../../../utils/ApiError.js';
 import { AdminBusinessSetting } from '../admin/models/AdminBusinessSetting.js';
 
-const SMS_INDIA_HUB_ENDPOINT = 'http://cloud.smsindiahub.in/api/mt/SendSMS';
+const SMS_INDIA_HUB_PATH = '/api/mt/SendSMS';
 // Must match the approved TRAI DLT template EXACTLY (Template Id 1077104580057767222,
 // SenderId BGADPL) -- any difference, even punctuation, makes the provider reject the
 // send with ErrorCode 006 "Invalid template text" and silently drop the OTP.
@@ -234,6 +235,9 @@ export const sendOtpSms = async ({ phone, otp, purpose = 'otp' }) => {
       ? ['apiKey', 'credentials']
       : ['apiKey']
     : ['credentials'];
+  const SMS_INDIA_HUB_ENDPOINT = smsGatewayUrl(SMS_INDIA_HUB_PATH);
+  // Bounded: an unreachable gateway must fail the sign-in fast, not hang it for minutes.
+  const signal = () => AbortSignal.timeout(15000);
   let finalResponse = null;
   let finalResponseText = '';
   let delivered = false;
@@ -255,6 +259,7 @@ export const sendOtpSms = async ({ phone, otp, purpose = 'otp' }) => {
         Accept: 'application/json, text/plain;q=0.9, */*;q=0.8',
       },
       body: requestBody,
+      signal: signal(),
     });
     const primaryResponseText = (await primaryResponse.text()).trim();
     finalResponse = primaryResponse;
@@ -275,6 +280,7 @@ export const sendOtpSms = async ({ phone, otp, purpose = 'otp' }) => {
       }
 
       const fallbackResponse = await fetch(queryRequestUrl, {
+        signal: signal(),
         method: 'POST',
         headers: {
           Accept: 'application/json, text/plain;q=0.9, */*;q=0.8',
@@ -303,6 +309,7 @@ export const sendOtpSms = async ({ phone, otp, purpose = 'otp' }) => {
         }
 
         const getFallbackResponse = await fetch(queryRequestUrl, {
+          signal: signal(),
           method: 'GET',
           headers: {
             Accept: 'application/json, text/plain;q=0.9, */*;q=0.8',

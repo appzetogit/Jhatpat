@@ -6,6 +6,7 @@ import { config, env } from '../../config/env.js';
 import { logger } from '../../utils/logger.js';
 import { ValidationError } from '../auth/errors.js';
 import { consumeOtpQuota, otpRateLimitMessage, OTP_SERVICES } from './otpRateLimit.service.js';
+import { smsGatewayUrl } from './smsGatewayUrl.js';
 
 /**
  * OTP length. 4 today because every shipped app (customer, restaurant, rider)
@@ -117,7 +118,7 @@ const sendSmsViaIndiaHub = async (phone, otp) => {
         // SMS India Hub HTTP GET API — query param names are case-sensitive per SOP
         const url = new URL(
             String(config.smsIndiaHubUrl || '').trim()
-                || 'http://cloud.smsindiahub.in/vendorsms/pushsms.aspx',
+                || smsGatewayUrl('/vendorsms/pushsms.aspx'),
         );
         url.searchParams.append('APIKey', sms.apiKey);
         url.searchParams.append('sid', sms.senderId);
